@@ -1,0 +1,325 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Filament\Resources\PlanningEntries\Pages\CreatePlanningEntry;
+use App\Filament\Resources\PlanningEntries\Pages\EditPlanningEntry;
+use App\Filament\Resources\PlanningEntries\Pages\ListPlanningEntries;
+use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
+use App\Models\Absence;
+use App\Models\Employee;
+use App\Models\PlanningEntry;
+use App\Models\Team;
+use App\Models\User;
+use App\Models\Village;
+use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Repeater;
+use Filament\Notifications\Notification;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\assertDatabaseCount;
+use function Pest\Livewire\livewire;
+
+beforeEach(function () {
+    $this->undoRepeaterFake = Repeater::fake();
+
+    $this->team = Team::factory()->create(['name' => 'Espaces verts', 'default_eligible' => true]);
+    $this->otherTeam = Team::factory()->create(['name' => 'Voirie', 'default_eligible' => false]);
+    $this->e1 = Employee::factory()->create(['last_name' => 'Dupont', 'first_name' => 'Alain']);
+    $this->e2 = Employee::factory()->create(['last_name' => 'Martin', 'first_name' => 'Bruno']);
+    $this->e3 = Employee::factory()->create(['last_name' => 'Zeller', 'first_name' => 'Chris']);
+    $this->team->employees()->attach([$this->e1->id, $this->e2->id]);
+    $this->village = Village::factory()->create(['name' => 'Aye']);
+
+    $this->planner = User::factory()->planning()->create();
+    actingAs($this->planner);
+});
+
+afterEach(function () {
+    ($this->undoRepeaterFake)();
+});
+
+/**
+ * @param  list<string>  $dates
+ * @param  list<Employee>  $employees
+ */
+function existingEntry(array $dates, array $employees, string $startsAt, string $endsAt, array $attributes = []): PlanningEntry
+{
+    $entry = PlanningEntry::factory()->create([
+        'user_id' => test()->planner->id,
+        'starts_at' => $startsAt,
+        'ends_at' => $endsAt,
+        ...$attributes,
+    ]);
+
+    foreach ($dates as $date) {
+        $entry->dates()->create(['date' => $date]);
+    }
+
+    $entry->employees()->attach(collect($employees)->pluck('id'));
+
+    return $entry;
+}
+
+function planningFormData(array $overrides = []): array
+{
+    $test = test();
+
+    return [
+        'team_id' => $test->team->id,
+        'is_eligible' => true,
+        'description' => 'Tonte du terrain de football',
+        'village_id' => $test->village->id,
+        'location_detail' => 'Rue du Parc 12',
+        'starts_at' => '07:00',
+        'ends_at' => '12:00',
+        'dates' => [['date' => '2026-04-15']],
+        'employees' => [$test->e1->id],
+        ...$overrides,
+    ];
+}
+
+function createPlanning(array $overrides = []): Livewire\Features\SupportTesting\Testable
+{
+    return livewire(CreatePlanningEntry::class)
+        ->fillForm(planningFormData($overrides))
+        ->call('create');
+}
+
+describe('overlap rule', function () {
+    beforeEach(function () {
+        $this->x = existingEntry(['2026-04-15'], [$this->e1], '07:00:00', '12:00:00');
+    });
+
+    it('allows touching intervals', function () {
+        createPlanning(['starts_at' => '12:00', 'ends_at' => '16:00'])->assertHasNoFormErrors();
+
+        assertDatabaseCount('planning_entries', 2);
+    });
+
+    it('rejects an overlapping interval and writes nothing', function () {
+        createPlanning(['starts_at' => '11:59', 'ends_at' => '16:00'])
+            ->assertHasFormErrors(['ends_at'])
+            ->assertSee("Dupont Alain le 15/04/2026 avec la tâche n°{$this->x->id}");
+
+        assertDatabaseCount('planning_entries', 1);
+        assertDatabaseCount('planning_entry_dates', 1);
+    });
+
+    it('allows the same times for another employee or another date', function (array $overrides) {
+        createPlanning(['starts_at' => '11:00', 'ends_at' => '16:00', ...$overrides])->assertHasNoFormErrors();
+    })->with([
+        'other employee' => fn () => ['employees' => [$this->e2->id]],
+        'other date' => [['dates' => [['date' => '2026-04-16']]]],
+    ]);
+
+    it('rejects intervals containing or inside the existing one', function (string $startsAt, string $endsAt) {
+        createPlanning(['starts_at' => $startsAt, 'ends_at' => $endsAt])->assertHasFormErrors(['ends_at']);
+    })->with([
+        'containing' => ['06:00', '16:00'],
+        'inside' => ['09:00', '10:00'],
+    ]);
+
+    it('rejects when only one of several dates conflicts', function () {
+        createPlanning([
+            'starts_at' => '09:00',
+            'ends_at' => '10:00',
+            'dates' => [['date' => '2026-04-14'], ['date' => '2026-04-15']],
+        ])->assertHasFormErrors(['ends_at']);
+    });
+
+    it('ignores the edited entry itself', function () {
+        livewire(EditPlanningEntry::class, ['record' => $this->x->id])
+            ->call('save')
+            ->assertHasNoFormErrors();
+    });
+
+    it('rejects an edit that creates a conflict until the employee is removed', function () {
+        existingEntry(['2026-04-15'], [$this->e1], '14:00:00', '15:00:00');
+
+        livewire(EditPlanningEntry::class, ['record' => $this->x->id])
+            ->fillForm(['starts_at' => '13:00', 'ends_at' => '17:00'])
+            ->call('save')
+            ->assertHasFormErrors(['ends_at']);
+
+        livewire(EditPlanningEntry::class, ['record' => $this->x->id])
+            ->fillForm(['starts_at' => '13:00', 'ends_at' => '17:00', 'employees' => [$this->e2->id]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        expect($this->x->refresh()->starts_at)->toStartWith('13:00');
+    });
+});
+
+it('stores the entry with its dates, employees and creator', function () {
+    createPlanning([
+        'dates' => [['date' => '2026-04-15'], ['date' => '2026-04-17']],
+        'employees' => [$this->e1->id, $this->e3->id],
+    ])->assertHasNoFormErrors();
+
+    $entry = PlanningEntry::query()->sole();
+
+    expect($entry->user_id)->toBe($this->planner->id)
+        ->and($entry->dates->map(fn ($date) => $date->date->toDateString())->all())->toBe(['2026-04-15', '2026-04-17'])
+        ->and($entry->employees->pluck('id')->sort()->values()->all())->toBe([$this->e1->id, $this->e3->id]);
+});
+
+describe('eligibility', function () {
+    it('defaults from the selected team on create', function () {
+        livewire(CreatePlanningEntry::class)
+            ->fillForm(['team_id' => $this->team->id])
+            ->assertSchemaStateSet(['is_eligible' => true])
+            ->fillForm(['team_id' => $this->otherTeam->id])
+            ->assertSchemaStateSet(['is_eligible' => false])
+            ->fillForm(['team_id' => $this->team->id])
+            ->assertSchemaStateSet(['is_eligible' => true]);
+    });
+
+    it('keeps the value chosen by the user', function () {
+        livewire(CreatePlanningEntry::class)
+            ->fillForm(planningFormData())
+            ->fillForm(['is_eligible' => 0])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        expect(PlanningEntry::query()->sole()->is_eligible)->toBeFalse();
+    });
+
+    it('is not changed by a team change on edit', function () {
+        $entry = existingEntry(['2026-04-15'], [$this->e1], '07:00:00', '12:00:00', ['team_id' => $this->team->id, 'is_eligible' => true]);
+
+        livewire(EditPlanningEntry::class, ['record' => $entry->id])
+            ->fillForm(['team_id' => $this->otherTeam->id])
+            ->assertSchemaStateSet(['is_eligible' => true])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        expect($entry->refresh()->is_eligible)->toBeTrue();
+    });
+
+    it('is required', function () {
+        livewire(CreatePlanningEntry::class)
+            ->fillForm(planningFormData())
+            ->fillForm(['is_eligible' => null])
+            ->call('create')
+            ->assertHasFormErrors(['is_eligible' => 'required']);
+    });
+});
+
+it('rejects generic locations', function (string $location) {
+    createPlanning(['location_detail' => $location])->assertHasFormErrors(['location_detail']);
+})->with([
+    'Marche',
+    ' marche-en-famenne ',
+    'Villages',
+    'Commune de Marche ( R-L_G-H )',
+    'ensemble de la commune',
+    'Divers',
+]);
+
+it('accepts precise locations', function (string $location) {
+    createPlanning(['location_detail' => $location])->assertHasNoFormErrors();
+})->with(['Rue du Parc 12', 'Église de Marloie']);
+
+it('normalizes the location whitespace', function () {
+    createPlanning(['location_detail' => '  Rue   du  Parc  '])->assertHasNoFormErrors();
+
+    expect(PlanningEntry::query()->sole()->location_detail)->toBe('Rue du Parc');
+});
+
+it('requires at least one date', function () {
+    createPlanning(['dates' => []])->assertHasFormErrors(['dates']);
+});
+
+it('rejects duplicate dates', function () {
+    createPlanning(['dates' => [['date' => '2026-04-15'], ['date' => '2026-04-15']]])
+        ->assertHasFormErrors(['dates.0.date', 'dates.1.date']);
+
+    assertDatabaseCount('planning_entries', 0);
+});
+
+it('warns after save when an employee exceeds nine hours', function () {
+    existingEntry(['2026-04-15'], [$this->e1], '07:00:00', '12:00:00');
+
+    createPlanning(['starts_at' => '12:00', 'ends_at' => '16:30'])
+        ->assertHasNoFormErrors()
+        ->assertNotified(
+            Notification::make()
+                ->warning()
+                ->title('Points d’attention')
+                ->body('Dupont Alain : 9h30 planifiées le 15/04/2026 (plus de 9 h)')
+                ->persistent(),
+        );
+});
+
+it('warns after save when an employee is absent', function () {
+    Absence::factory()->for($this->e2)->create([
+        'reason' => 'Congé',
+        'starts_on' => '2026-04-14',
+        'ends_on' => '2026-04-16',
+    ]);
+
+    createPlanning(['employees' => [$this->e2->id]])
+        ->assertHasNoFormErrors()
+        ->assertNotified(
+            Notification::make()
+                ->warning()
+                ->title('Points d’attention')
+                ->body('Martin Bruno est absent le 15/04/2026 (Congé)')
+                ->persistent(),
+        );
+});
+
+it('adds the whole team without dropping already selected employees', function () {
+    livewire(CreatePlanningEntry::class)
+        ->fillForm(['team_id' => $this->team->id, 'employees' => [$this->e3->id]])
+        ->callAction(TestAction::make('addTeam')->schemaComponent('employees'))
+        ->assertSchemaStateSet(['employees' => [$this->e3->id, $this->e1->id, $this->e2->id]]);
+});
+
+describe('authorization', function () {
+    it('lets planning users create', function () {
+        $this->get(PlanningEntryResource::getUrl('create'))->assertOk();
+    });
+
+    it('forbids editing entries of other users except for admins', function () {
+        $entry = existingEntry(['2026-04-15'], [$this->e1], '07:00:00', '12:00:00', ['user_id' => User::factory()->planning()->create()->id]);
+
+        $this->get(PlanningEntryResource::getUrl('edit', ['record' => $entry]))->assertForbidden();
+
+        actingAs(User::factory()->admin()->create());
+        $this->get(PlanningEntryResource::getUrl('edit', ['record' => $entry]))->assertOk();
+    });
+
+    it('forbids users without the planning role', function () {
+        actingAs(User::factory()->contributeur()->create());
+
+        $this->get(PlanningEntryResource::getUrl('index'))->assertForbidden();
+    });
+});
+
+describe('filters', function () {
+    it('filters by month', function () {
+        $march = existingEntry(['2026-03-31'], [$this->e1], '07:00:00', '12:00:00');
+        $april = existingEntry(['2026-04-10'], [$this->e1], '07:00:00', '12:00:00');
+        $may = existingEntry(['2026-05-01'], [$this->e1], '07:00:00', '12:00:00');
+
+        livewire(ListPlanningEntries::class)
+            ->loadTable()
+            ->filterTable('month', ['month' => '2026-04-01'])
+            ->assertCanSeeTableRecords([$april])
+            ->assertCanNotSeeTableRecords([$march, $may]);
+    });
+
+    it('filters by employee', function () {
+        $withE3 = existingEntry(['2026-04-10'], [$this->e3], '07:00:00', '12:00:00');
+        $withoutE3 = existingEntry(['2026-04-10'], [$this->e1], '07:00:00', '12:00:00');
+
+        livewire(ListPlanningEntries::class)
+            ->loadTable()
+            ->filterTable('month', ['month' => null])
+            ->filterTable('employee', $this->e3->id)
+            ->assertCanSeeTableRecords([$withE3])
+            ->assertCanNotSeeTableRecords([$withoutE3]);
+    });
+});

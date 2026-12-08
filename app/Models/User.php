@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -18,6 +22,14 @@ final class User extends Authenticatable implements FilamentUser, HasAppAuthenti
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'roles' => '[]',
+        'notify_by_email' => true,
+    ];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -33,8 +45,56 @@ final class User extends Authenticatable implements FilamentUser, HasAppAuthenti
 
     public function canAccessPanel(Panel $panel): bool
     {
-        /* TODO: Please implement your own logic here. */
-        return true; // str_ends_with($this->email, '@larament.test');
+        return $this->roles->isNotEmpty();
+    }
+
+    public function hasRole(Role $role): bool
+    {
+        return $this->roles->contains($role);
+    }
+
+    public function hasAnyRole(Role ...$roles): bool
+    {
+        return array_any($roles, fn (Role $role): bool => $this->hasRole($role));
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(Role::Admin);
+    }
+
+    /**
+     * The role driving workflow decisions when the user has several roles.
+     */
+    public function workflowRole(): ?Role
+    {
+        return array_find(Role::workflowPrecedence(), fn (Role $role): bool => $this->hasRole($role));
+    }
+
+    public function canCreateInterventions(): bool
+    {
+        return $this->hasAnyRole(...Role::creatorRoles());
+    }
+
+    public function canUsePlanning(): bool
+    {
+        return $this->hasAnyRole(Role::Admin, Role::Planning);
+    }
+
+    /**
+     * @return HasMany<Intervention, $this>
+     */
+    public function interventions(): HasMany
+    {
+        return $this->hasMany(Intervention::class);
+    }
+
+    /**
+     * @return HasMany<PlanningEntry, $this>
+     */
+    public function planningEntries(): HasMany
+    {
+        return $this->hasMany(PlanningEntry::class);
     }
 
     public function getAppAuthenticationSecret(): ?string
@@ -53,18 +113,33 @@ final class User extends Authenticatable implements FilamentUser, HasAppAuthenti
         return $this->email;
     }
 
-    /** @phpstan-ignore-next-line */
     public function getAppAuthenticationRecoveryCodes(): ?array
     {
-        /** @phpstan-ignore-next-line */
         return $this->app_authentication_recovery_codes;
     }
 
     public function saveAppAuthenticationRecoveryCodes(?array $codes): void
     {
-        /** @phpstan-ignore-next-line  */
         $this->app_authentication_recovery_codes = $codes;
         $this->save();
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function withRole(Builder $query, Role $role): void
+    {
+        $query->whereJsonContains('roles', $role->value);
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function notifiable(Builder $query): void
+    {
+        $query->where('notify_by_email', true);
     }
 
     /**
@@ -77,6 +152,8 @@ final class User extends Authenticatable implements FilamentUser, HasAppAuthenti
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'roles' => AsEnumCollection::class.':'.Role::class,
+            'notify_by_email' => 'boolean',
             'app_authentication_secret' => 'encrypted',
             'app_authentication_recovery_codes' => 'encrypted:array',
         ];

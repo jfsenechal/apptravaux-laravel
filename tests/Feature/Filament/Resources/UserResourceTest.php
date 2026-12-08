@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Role;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
@@ -11,14 +12,9 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Str;
 
-use function Pest\Laravel\assertDatabaseHas;
+use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseMissing;
 use function Pest\Livewire\livewire;
-
-beforeEach(function () {
-    /* The TestCase setup generates a user before each test, so we need to clear the table to make sure we have a clean slate. */
-    User::truncate();
-});
 
 it('can render the index page', function () {
     livewire(ListUsers::class)
@@ -38,20 +34,17 @@ it('can render the edit page', function () {
     ])
         ->assertOk()
         ->assertSchemaStateSet([
+            'username' => $user->username,
             'name' => $user->name,
             'email' => $user->email,
         ]);
 });
 
-it('has column', function (string $column) {
-    livewire(ListUsers::class)
-        ->assertTableColumnExists($column);
-})->with(['name', 'email', 'created_at', 'updated_at']);
-
 it('can render column', function (string $column) {
     livewire(ListUsers::class)
+        ->loadTable()
         ->assertCanRenderTableColumn($column);
-})->with(['name', 'email', 'created_at', 'updated_at']);
+})->with(['username', 'name', 'email', 'roles', 'notify_by_email', 'created_at']);
 
 it('can sort column', function (string $column) {
     $records = User::factory(5)->create();
@@ -62,7 +55,7 @@ it('can sort column', function (string $column) {
         ->assertCanSeeTableRecords($records->sortBy($column), inOrder: true)
         ->sortTable($column, 'desc')
         ->assertCanSeeTableRecords($records->sortByDesc($column), inOrder: true);
-})->with(['name']);
+})->with(['name', 'username']);
 
 it('can search column', function (string $column) {
     $records = User::factory(5)->create();
@@ -74,45 +67,100 @@ it('can search column', function (string $column) {
         ->searchTable($value)
         ->assertCanSeeTableRecords($records->where($column, $value))
         ->assertCanNotSeeTableRecords($records->where($column, '!=', $value));
-})->with(['name']);
+})->with(['name', 'username']);
 
-it('can create a user', function () {
-    $user = User::factory()->make();
+it('filters users by role', function () {
+    $auteur = User::factory()->auteur()->create();
+    $lecteur = User::factory()->lecteur()->create();
 
+    livewire(ListUsers::class)
+        ->loadTable()
+        ->filterTable('roles', Role::Auteur->value)
+        ->assertCanSeeTableRecords([$auteur])
+        ->assertCanNotSeeTableRecords([$lecteur]);
+});
+
+it('can create a directory user without a local password', function () {
     livewire(CreateUser::class)
         ->fillForm([
-            'name' => $user->name,
-            'email' => $user->email,
-            'password' => $user->password,
+            'username' => 'jdoe',
+            'name' => 'John Doe',
+            'email' => 'jdoe@example.com',
+            'roles' => [Role::Auteur->value, Role::Planning->value],
+            'notify_by_email' => false,
         ])
         ->call('create')
+        ->assertHasNoFormErrors()
         ->assertNotified();
 
-    assertDatabaseHas(User::class, [
-        'name' => $user->name,
-        'email' => $user->email,
-    ]);
+    $user = User::query()->where('username', 'jdoe')->sole();
+
+    expect($user->password)->toBeNull()
+        ->and($user->notify_by_email)->toBeFalse()
+        ->and($user->hasRole(Role::Auteur))->toBeTrue()
+        ->and($user->hasRole(Role::Planning))->toBeTrue()
+        ->and($user->isAdmin())->toBeFalse();
+});
+
+it('requires at least one role', function () {
+    livewire(CreateUser::class)
+        ->fillForm([
+            'username' => 'jdoe',
+            'name' => 'John Doe',
+            'email' => 'jdoe@example.com',
+            'roles' => [],
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['roles' => 'required']);
+
+    assertDatabaseMissing(User::class, ['username' => 'jdoe']);
+});
+
+it('rejects local passwords shorter than 12 characters', function () {
+    livewire(CreateUser::class)
+        ->fillForm([
+            'username' => 'jdoe',
+            'name' => 'John Doe',
+            'email' => 'jdoe@example.com',
+            'roles' => [Role::Lecteur->value],
+            'password' => 'short-pass1',
+        ])
+        ->call('create')
+        ->assertHasFormErrors(['password']);
+
+    assertDatabaseMissing(User::class, ['username' => 'jdoe']);
 });
 
 it('can update a user', function () {
     $user = User::factory()->create();
-    $newUserData = User::factory()->make();
 
     livewire(EditUser::class, [
         'record' => $user->id,
     ])
         ->fillForm([
-            'name' => $newUserData->name,
-            'email' => $newUserData->email,
+            'name' => 'Nouveau Nom',
+            'roles' => [Role::Redacteur->value],
         ])
         ->call('save')
+        ->assertHasNoFormErrors()
         ->assertNotified();
 
-    assertDatabaseHas(User::class, [
-        'id' => $user->id,
-        'name' => $newUserData->name,
-        'email' => $newUserData->email,
-    ]);
+    $user->refresh();
+
+    expect($user->name)->toBe('Nouveau Nom')
+        ->and($user->roles->all())->toBe([Role::Redacteur]);
+});
+
+it('keeps the local password when the field is left empty', function () {
+    $user = User::factory()->create();
+    $hash = $user->password;
+
+    livewire(EditUser::class, ['record' => $user->id])
+        ->fillForm(['name' => 'Autre Nom'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($user->refresh()->password)->toBe($hash);
 });
 
 it('can delete a user', function () {
@@ -142,34 +190,38 @@ it('can bulk delete users', function () {
     $users->each(fn (User $user) => assertDatabaseMissing($user));
 });
 
-it('can validate unique', function (string $column) {
+it('validates unique', function (string $column) {
     $record = User::factory()->create();
 
     livewire(CreateUser::class)
-        ->fillForm(['email' => $record->email])
+        ->fillForm([$column => $record->{$column}])
         ->call('create')
         ->assertHasFormErrors([$column => ['unique']]);
-})->with(['email']);
+})->with(['email', 'username']);
 
 it('validates the form data', function (array $data, array $errors) {
     $user = User::factory()->create();
-    $newUserData = User::factory()->make();
 
     livewire(EditUser::class, [
         'record' => $user->id,
     ])
-        ->fillForm([
-            'name' => $newUserData->name,
-            'email' => $newUserData->email,
-            ...$data,
-        ])
+        ->fillForm($data)
         ->call('save')
         ->assertHasFormErrors($errors)
         ->assertNotNotified();
 })->with([
+    '`username` is required' => [['username' => null], ['username' => 'required']],
+    '`username` is max 180 characters' => [['username' => Str::random(181)], ['username' => 'max']],
+    '`username` has no spaces' => [['username' => 'j doe'], ['username' => 'regex']],
     '`name` is required' => [['name' => null], ['name' => 'required']],
     '`name` is max 255 characters' => [['name' => Str::random(256)], ['name' => 'max']],
     '`email` is a valid email address' => [['email' => Str::random()], ['email' => 'email']],
     '`email` is required' => [['email' => null], ['email' => 'required']],
-    '`email` is max 255 characters' => [['email' => Str::random(256)], ['email' => 'max']],
 ]);
+
+it('is only accessible to admins', function () {
+    actingAs(User::factory()->redacteur()->create());
+
+    $this->get(route('filament.admin.resources.users.index'))
+        ->assertForbidden();
+});

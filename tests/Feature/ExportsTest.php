@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\WorkflowState;
+use App\Filament\Exports\InterventionExporter;
+use App\Filament\Resources\Interventions\Pages\ListInterventions;
+use App\Models\Employee;
+use App\Models\Intervention;
+use App\Models\PlanningEntry;
+use App\Models\Team;
+use App\Models\User;
+use Filament\Actions\ExportAction;
+use Filament\Actions\Exports\ExportColumn;
+use Filament\Actions\Testing\TestAction;
+use OpenSpout\Reader\XLSX\Reader;
+use Spatie\LaravelPdf\Facades\Pdf;
+use Spatie\LaravelPdf\PdfBuilder;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Livewire\livewire;
+
+beforeEach(function () {
+    Pdf::fake();
+});
+
+/**
+ * The PDF fake does not render responded PDFs: render the recorded view to inspect its content.
+ */
+function renderedPdf(PdfBuilder $pdf): string
+{
+    return view($pdf->viewName, $pdf->viewData)->render();
+}
+
+describe('intervention PDF', function () {
+    beforeEach(function () {
+        $this->c1 = User::factory()->contributeur()->create();
+        $this->redacteur = User::factory()->redacteur()->create();
+        $this->i1 = Intervention::factory()->create(['title' => 'Remplacer la vitre du hall']);
+        $this->i2 = Intervention::factory()->inState(WorkflowState::AuteurChecking)->create([
+            'title' => 'Réparer la clôture du parc',
+            'user_id' => $this->c1->id,
+        ]);
+        $this->i3 = Intervention::factory()->inState(WorkflowState::AdminChecking)->create(['title' => 'Peindre le préau']);
+    });
+
+    it('returns 404 when none of the requested items is visible', function () {
+        actingAs($this->c1);
+
+        $this->get(route('exports.interventions.pdf', ['ids' => "{$this->i1->id},{$this->i3->id}"]))->assertNotFound();
+    });
+
+    it('rejects an invalid id list', function () {
+        $this->get(route('exports.interventions.pdf', ['ids' => 'abc']))->assertUnprocessable();
+    });
+
+    it('renders the requested interventions for an admin', function () {
+        $this->get(route('exports.interventions.pdf', ['ids' => "{$this->i1->id},{$this->i3->id}"]))->assertOk();
+
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->viewName === 'pdf.interventions'
+            && $pdf->isDownload()
+            && str_contains(renderedPdf($pdf), $this->i1->title)
+            && str_contains(renderedPdf($pdf), $this->i3->title));
+    });
+
+    it('silently drops items the user cannot view', function () {
+        actingAs($this->redacteur);
+
+        $this->get(route('exports.interventions.pdf', ['ids' => "{$this->i1->id},{$this->i2->id}"]))->assertOk();
+
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->isDownload()
+            && $pdf->viewData['interventions']->modelKeys() === [$this->i1->id]);
+    });
+});
+
+describe('planning exports', function () {
+    beforeEach(function () {
+        $this->team = Team::factory()->create(['name' => 'Espaces verts']);
+        $this->otherTeam = Team::factory()->create(['name' => 'Voirie']);
+        $this->e1 = Employee::factory()->create(['last_name' => 'Dupont', 'first_name' => 'Alain']);
+        $this->e2 = Employee::factory()->create(['last_name' => 'Martin', 'first_name' => 'Bruno']);
+        $this->planner = User::factory()->planning()->create();
+
+        $entry = function (Team $team, array $dates, array $employees, string $startsAt, string $endsAt, string $description): PlanningEntry {
+            $entry = PlanningEntry::factory()->create([
+                'team_id' => $team->id,
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'description' => $description,
+            ]);
+
+            foreach ($dates as $date) {
+                $entry->dates()->create(['date' => $date]);
+            }
+
+            $entry->employees()->attach(collect($employees)->pluck('id'));
+
+            return $entry;
+        };
+
+        // E1: 4h on two April dates + 3.5h on one April date = 11.5h.
+        $this->mowing = $entry($this->team, ['2026-04-14', '2026-04-15'], [$this->e1], '07:00:00', '11:00:00', 'Tonte du stade');
+        $this->hedges = $entry($this->team, ['2026-04-20'], [$this->e1, $this->e2], '08:00:00', '11:30:00', 'Taille des haies');
+        $this->march = $entry($this->team, ['2026-03-31'], [$this->e2], '07:00:00', '12:00:00', 'Ramassage des feuilles');
+        $this->otherTeamEntry = $entry($this->otherTeam, ['2026-04-15'], [$this->e2], '07:00:00', '12:00:00', 'Rebouchage des nids');
+    });
+
+    it('validates the planning PDF request', function (array $query, int $status) {
+        actingAs($this->planner);
+
+        $this->getJson(route('exports.planning.pdf', $query))->assertStatus($status);
+    })->with([
+        'year mode is not available' => fn () => [['team_id' => $this->team->id, 'mode' => 'year', 'year' => 2026], 422],
+        'team is required' => [['mode' => 'month', 'month' => '2026-04'], 422],
+        'month format' => fn () => [['team_id' => $this->team->id, 'mode' => 'month', 'month' => '04/2026'], 422],
+    ]);
+
+    it('forbids users without the planning role', function () {
+        actingAs(User::factory()->contributeur()->create());
+
+        $this->get(route('exports.planning.pdf', ['team_id' => $this->team->id, 'mode' => 'month', 'month' => '2026-04']))
+            ->assertForbidden();
+    });
+
+    it('renders the monthly planning of a team', function () {
+        actingAs($this->planner);
+
+        $this->get(route('exports.planning.pdf', ['team_id' => $this->team->id, 'mode' => 'month', 'month' => '2026-04']))
+            ->assertOk();
+
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->viewName === 'pdf.planning'
+            && $pdf->downloadName === 'planning-espaces-verts-2026-04.pdf'
+            && $pdf->viewData['entries']->modelKeys() === [$this->mowing->id, $this->hedges->id]
+            && str_contains(renderedPdf($pdf), 'Tonte du stade'));
+    });
+
+    it('renders the daily planning of a team', function () {
+        actingAs($this->planner);
+
+        $this->get(route('exports.planning.pdf', ['team_id' => $this->team->id, 'mode' => 'day', 'date' => '2026-04-20']))
+            ->assertOk();
+
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->viewData['entries']->modelKeys() === [$this->hedges->id]);
+    });
+
+    it('rejects the daily mode for the spreadsheet', function () {
+        actingAs($this->planner);
+
+        $this->getJson(route('exports.planning.xlsx', ['team_id' => $this->team->id, 'mode' => 'day', 'date' => '2026-04-20']))
+            ->assertUnprocessable();
+    });
+
+    it('builds the monthly planning matrix', function () {
+        actingAs($this->planner);
+
+        $response = $this->get(route('exports.planning.xlsx', ['team_id' => $this->team->id, 'mode' => 'month', 'month' => '2026-04']))
+            ->assertOk()
+            ->assertDownload('planning-espaces-verts-2026-04.xlsx');
+
+        $baseResponse = $response->baseResponse;
+        expect($baseResponse)->toBeInstanceOf(BinaryFileResponse::class);
+
+        $reader = new Reader;
+        $reader->open($baseResponse->getFile()->getPathname());
+
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[] = $row->toArray();
+            }
+
+            break;
+        }
+        $reader->close();
+
+        // The reader skips the empty spacer row: locate the header by content.
+        $titleRow = $rows[0];
+        $headerIndex = array_search('Date(s)', array_column($rows, 0), true);
+        $header = $rows[$headerIndex];
+        $dataRows = array_slice($rows, $headerIndex + 1, -1);
+        $totalRow = end($rows);
+
+        $e1Column = array_search('Dupont Alain', $header, true);
+        $e2Column = array_search('Martin Bruno', $header, true);
+
+        expect($titleRow[0])->toBe('Planning Espaces verts — 04/2026')
+            ->and($e1Column)->toBe(9)
+            ->and($e2Column)->toBe(10)
+            ->and($dataRows)->toHaveCount(2)
+            ->and($dataRows[0][0])->toBe('14/04/2026, 15/04/2026')
+            ->and($dataRows[0][1])->toBe('Tonte du stade')
+            ->and($dataRows[0][$e1Column])->toEqual(1)
+            ->and($dataRows[0][$e2Column])->toBe('')
+            ->and($dataRows[1][1])->toBe('Taille des haies')
+            ->and($totalRow[0])->toBe('Total heures')
+            ->and((float) $totalRow[$e1Column])->toBe(11.5)
+            ->and((float) $totalRow[$e2Column])->toBe(3.5);
+    });
+});
+
+it('offers the spreadsheet export of interventions', function () {
+    livewire(ListInterventions::class)
+        ->assertActionExists(TestAction::make(ExportAction::class)->table());
+
+    $labels = collect(InterventionExporter::getColumns())
+        ->map(fn (ExportColumn $column): string => $column->getLabel())
+        ->all();
+
+    expect($labels)->toContain('Numéro', 'Intitulé', 'Bâtiment');
+});

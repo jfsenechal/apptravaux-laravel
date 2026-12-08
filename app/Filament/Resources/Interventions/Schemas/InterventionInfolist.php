@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\Interventions\Schemas;
+
+use Filament\Infolists\Components\IconEntry;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
+
+final class InterventionInfolist
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema
+            ->columns(3)
+            ->components([
+                Section::make('Demande')
+                    ->columnSpan(2)
+                    ->columns(2)
+                    ->schema([
+                        TextEntry::make('title')
+                            ->label('Intitulé')
+                            ->weight(FontWeight::Bold)
+                            ->columnSpanFull(),
+                        TextEntry::make('description')
+                            ->label('Description')
+                            ->prose()
+                            ->columnSpanFull(),
+                        TextEntry::make('assignment')
+                            ->label('Affectation')
+                            ->placeholder('—')
+                            ->columnSpanFull(),
+                        TextEntry::make('solution')
+                            ->label('Solution')
+                            ->placeholder('—')
+                            ->columnSpanFull(),
+                        TextEntry::make('labour_cost')
+                            ->label("Coût main d'œuvre")
+                            ->money('EUR')
+                            ->placeholder('—'),
+                        TextEntry::make('material_cost')
+                            ->label('Coût matériel')
+                            ->money('EUR')
+                            ->placeholder('—'),
+                    ]),
+                Section::make('Statut')
+                    ->columnSpan(1)
+                    ->schema([
+                        TextEntry::make('id')->label('Numéro'),
+                        TextEntry::make('workflow_state')->label('Validation')->badge(),
+                        TextEntry::make('status.name')->label('État')->badge(),
+                        TextEntry::make('priority.name')->label('Priorité')->badge(),
+                        TextEntry::make('category.name')->label('Catégorie')->placeholder('—'),
+                        TextEntry::make('domain.name')->label('Type')->placeholder('—'),
+                        TextEntry::make('building.name')->label('Bâtiment')->placeholder('—'),
+                        TextEntry::make('service.name')->label('Service')->placeholder('—'),
+                        TextEntry::make('introduced_on')->label('Introduite le')->date('d/m/Y')->placeholder('—'),
+                        TextEntry::make('reminder_on')->label('Rappel le')->date('d/m/Y')->placeholder('—'),
+                        TextEntry::make('submitted_on')->label('Soumis le')->date('d/m/Y')->placeholder('—'),
+                        TextEntry::make('execution_on')->label('À réaliser à partir du')->date('d/m/Y')->placeholder('—'),
+                        TextEntry::make('solved_on')->label('Solution le')->date('d/m/Y')->placeholder('—'),
+                        TextEntry::make('validated_on')->label('Validée le')->date('d/m/Y')->placeholder('—'),
+                        IconEntry::make('is_transmitted')->label('Transmis')->boolean(),
+                        IconEntry::make('is_assigned_to_private')->label('Affecté à un privé')->boolean(),
+                        IconEntry::make('needs_visit')->label('Visite nécessaire')->boolean(),
+                        IconEntry::make('is_archived')->label('Archivée')->boolean(),
+                        TextEntry::make('creator.name')->label('Encodé par'),
+                        TextEntry::make('created_at')->label('Créée le')->dateTime('d/m/Y H:i'),
+                    ]),
+            ]);
+    }
+}

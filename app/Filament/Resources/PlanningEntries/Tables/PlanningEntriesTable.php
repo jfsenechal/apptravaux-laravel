@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources\PlanningEntries\Tables;
+
+use App\Models\Employee;
+use App\Models\PlanningEntry;
+use Carbon\CarbonImmutable;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+final class PlanningEntriesTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->defaultSort('created_at', 'desc')
+            ->columns([
+                TextColumn::make('dates.date')
+                    ->label('Date(s)')
+                    ->date('d/m/Y')
+                    ->listWithLineBreaks()
+                    ->limitList(3)
+                    ->expandableLimitedList(),
+                TextColumn::make('team.name')
+                    ->label('Équipe')
+                    ->badge()
+                    ->color('gray')
+                    ->sortable(),
+                TextColumn::make('time_range')
+                    ->label('Horaire')
+                    ->state(fn (PlanningEntry $record): string => $record->time_range),
+                TextColumn::make('duration')
+                    ->label('Durée')
+                    ->state(fn (PlanningEntry $record): string => sprintf('%dh%02d', intdiv($record->duration_minutes, 60), $record->duration_minutes % 60)),
+                TextColumn::make('description')
+                    ->label('Description')
+                    ->limit(60)
+                    ->searchable(),
+                TextColumn::make('village.name')
+                    ->label('Village')
+                    ->sortable(),
+                TextColumn::make('location_detail')
+                    ->label('Lieu')
+                    ->searchable()
+                    ->description(fn (PlanningEntry $record): ?string => $record->building?->name),
+                TextColumn::make('employees.last_name')
+                    ->label('Ouvriers')
+                    ->badge()
+                    ->limitList(4),
+                IconColumn::make('is_eligible')
+                    ->label('Éligible')
+                    ->boolean(),
+                TextColumn::make('creator.name')
+                    ->label('Encodé par')
+                    ->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('team')
+                    ->label('Équipe')
+                    ->relationship('team', 'name'),
+                Filter::make('month')
+                    ->form([
+                        DatePicker::make('month')
+                            ->label('Mois')
+                            ->native(false)
+                            ->displayFormat('m/Y')
+                            ->default(now()->startOfMonth()),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['month'] ?? null,
+                        fn (Builder $query, string $month): Builder => $query->whereHas('dates', fn (Builder $dates): Builder => $dates->whereBetween('date', [
+                            CarbonImmutable::parse($month)->startOfMonth()->toDateString(),
+                            CarbonImmutable::parse($month)->endOfMonth()->toDateString(),
+                        ])),
+                    ))
+                    ->indicateUsing(fn (array $data): ?string => filled($data['month'] ?? null)
+                        ? 'Mois : '.CarbonImmutable::parse($data['month'])->format('m/Y')
+                        : null),
+                Filter::make('day')
+                    ->form([
+                        DatePicker::make('day')
+                            ->label('Jour')
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        $data['day'] ?? null,
+                        fn (Builder $query, string $day): Builder => $query->whereHas('dates', fn (Builder $dates): Builder => $dates->whereDate('date', $day)),
+                    )),
+                SelectFilter::make('employee')
+                    ->label('Ouvrier')
+                    ->relationship('employees', 'last_name')
+                    ->getOptionLabelFromRecordUsing(fn (Employee $record): string => $record->full_name)
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('village')
+                    ->label('Village')
+                    ->relationship('village', 'name'),
+                TernaryFilter::make('is_eligible')
+                    ->label('Éligible'),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->authorizeIndividualRecords('delete'),
+                ]),
+            ]);
+    }
+}

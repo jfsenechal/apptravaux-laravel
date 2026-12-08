@@ -26,7 +26,7 @@ test('an unauthenticated user can login', function () {
 
     livewire(Login::class)
         ->fillForm([
-            'email' => config('app.default_user.email'),
+            'username' => 'admin',
             'password' => config('app.default_user.password'),
         ])
         ->call('authenticate')

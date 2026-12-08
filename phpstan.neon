@@ -6,6 +6,9 @@ parameters:
     paths:
         - app/
 
+    # Read model casts from the casts() method body (models declare casts there, not in $casts).
+    parseModelCastsMethod: true
+
     # Level 9 is the highest level
     level: 5
 

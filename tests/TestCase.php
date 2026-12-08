@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Enums\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
@@ -12,6 +13,8 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->actingAs(User::factory()->create([
+            'username' => 'admin',
+            'roles' => [Role::Admin],
             'name' => config('app.default_user.name'),
             'email' => config('app.default_user.email'),
             'password' => config('app.default_user.password'),

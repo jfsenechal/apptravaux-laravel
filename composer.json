@@ -5,17 +5,29 @@
     "description": "Larament is a time-saving starter kit to quickly launch Laravel 13.x projects. It includes FilamentPHP 5.x pre-installed and configured, along with additional tools and features to streamline your development workflow.",
     "keywords": ["laravel", "framework", "filamentphp", "starter-kit", "larament"],
     "license": "MIT",
+    "repositories": [
+        {
+            "name": "filament",
+            "type": "composer",
+            "url": "https://packages.filamentphp.com/composer"
+        }
+    ],
     "require": {
         "php": "^8.5",
+        "directorytree/ldaprecord": "^4.1",
         "filament/filament": "^5.0",
         "laravel/framework": "^13.0",
         "laravel/tinker": "^3.0",
         "nunomaduro/essentials": "^1.2",
+        "openspout/openspout": "^4.33",
         "psy/psysh": "^0.12.19",
+        "spatie/browsershot": "^5.5",
+        "spatie/laravel-pdf": "^2.14",
         "symfony/process": "^7.4.5 || ^8.0.5"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
+        "filament/blueprint": "^2.1",
         "fruitcake/laravel-debugbar": "^4.0",
         "larastan/larastan": "^3.0",
         "laravel/boost": "^2.0",

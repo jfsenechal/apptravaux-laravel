@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\DayPeriod;
 use App\Enums\Role;
 use App\Enums\WorkflowState;
 use App\Models\Document;
@@ -282,24 +283,28 @@ it('skips documents when no files folder is given', function () {
 it('imports employees, teams, absences and planning entries', function () {
     artisan('app:import-legacy')->assertSuccessful();
 
-    $entry = PlanningEntry::query()->with(['dates', 'employees', 'team', 'village'])->findOrFail(2);
+    $entry = PlanningEntry::query()->with(['employees', 'team', 'village'])->findOrFail(2);
     expect($entry->team->name)->toBe('Voirie')
         ->and($entry->village->name)->toBe('Marloie')
         ->and($entry->location_detail)->toBe('Place de la Fraternité à Marloie')
-        ->and($entry->starts_at)->toStartWith('06:00')
-        ->and($entry->ends_at)->toStartWith('12:00')
+        ->and($entry->period)->toBe(DayPeriod::Morning)
         ->and($entry->is_eligible)->toBe((bool) $entry->team->default_eligible)
-        ->and($entry->dates->map(fn ($date) => $date->date->format('Y-m-d'))->all())->toBe(['2023-03-29', '2023-03-30'])
+        ->and($entry->date->toDateString())->toBe('2023-03-29')
         ->and($entry->employees->pluck('last_name')->all())->toBe(['ANTOINE'])
         ->and($entry->employees->first()->teams->pluck('name')->all())->toBe(['Voirie'])
         ->and($entry->employees->first()->absences()->sole()->reason)->toBe('maladie');
 
     $generic = PlanningEntry::query()->with('village')->findOrFail(3);
     expect($generic->village->name)->toBe(LegacyImportService::DEFAULT_VILLAGE)
-        ->and($generic->starts_at)->toStartWith('07:00')
-        ->and($generic->ends_at)->toStartWith('16:00');
+        ->and($generic->period)->toBe(DayPeriod::FullDay);
 
-    expect(PlanningEntry::query()->find(4))->toBeNull();
+    $secondDay = PlanningEntry::query()->with('employees')->where('description', 'Taille des arbustes')->whereKeyNot(2)->sole();
+    expect($secondDay->id)->not->toBe(2)
+        ->and($secondDay->date->toDateString())->toBe('2023-03-30')
+        ->and($secondDay->period)->toBe(DayPeriod::Morning)
+        ->and($secondDay->employees->pluck('last_name')->all())->toBe(['ANTOINE']);
+
+    expect(PlanningEntry::query()->where('description', 'Sans date')->exists())->toBeFalse();
 });
 
 it('refuses to run twice unless purged', function () {

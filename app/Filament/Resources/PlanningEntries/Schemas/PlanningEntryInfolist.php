@@ -17,13 +17,15 @@ final class PlanningEntryInfolist
             ->columns(2)
             ->components([
                 TextEntry::make('team.name')->label('Équipe'),
-                TextEntry::make('time_range')
-                    ->label('Horaire')
-                    ->state(fn (PlanningEntry $record): string => $record->time_range),
-                TextEntry::make('dates.date')
-                    ->label('Dates')
-                    ->date('d/m/Y')
-                    ->listWithLineBreaks(),
+                TextEntry::make('date')
+                    ->label('Date')
+                    ->date('d/m/Y'),
+                TextEntry::make('period')->label('Période'),
+                TextEntry::make('duration_minutes')
+                    ->label('Durée (retour des ouvriers)')
+                    ->formatStateUsing(fn (int $state): string => PlanningEntry::formatMinutes($state))
+                    ->placeholder('En attente')
+                    ->visible(fn (PlanningEntry $record): bool => $record->is_eligible),
                 TextEntry::make('village.name')->label('Village'),
                 TextEntry::make('building.name')->label('Bâtiment')->placeholder('—'),
                 TextEntry::make('location_detail')->label('Lieu'),

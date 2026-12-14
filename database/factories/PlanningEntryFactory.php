@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\DayPeriod;
 use App\Models\PlanningEntry;
 use App\Models\Team;
 use App\Models\User;
@@ -26,8 +27,8 @@ final class PlanningEntryFactory extends Factory
             'village_id' => Village::factory(),
             'location_detail' => 'Rue du Parc 12',
             'description' => 'Taille des haies',
-            'starts_at' => '07:00:00',
-            'ends_at' => '12:00:00',
+            'date' => now()->toDateString(),
+            'period' => DayPeriod::Morning,
             'is_eligible' => true,
         ];
     }

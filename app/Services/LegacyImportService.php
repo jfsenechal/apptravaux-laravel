@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\DayPeriod;
 use App\Enums\Role;
 use App\Enums\WorkflowState;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -53,7 +55,6 @@ final class LegacyImportService
      */
     private const array IMPORTED_TABLES = [
         'employee_planning_entry',
-        'planning_entry_dates',
         'planning_entries',
         'documents',
         'follow_ups',
@@ -533,14 +534,21 @@ final class LegacyImportService
         $timeRanges = $this->legacy()->table('horaire')->pluck('nom', 'id')
             ->map(fn (string $label): ?array => self::parseTimeRange($label));
 
-        $this->legacy()->table('intervention_planning')->orderBy('id')->chunk(self::CHUNK, function (Collection $rows) use ($teams, $villages, $defaultVillageId, $eligibleByTeam, $timeRanges): void {
+        /**
+         * Legacy entries with several dates become one entry per date: the first date keeps the
+         * legacy id, the others are inserted once every legacy id is taken.
+         *
+         * @var list<array{entry: array<string, mixed>, employee_ids: list<int>}>
+         */
+        $extraDays = [];
+
+        $this->legacy()->table('intervention_planning')->orderBy('id')->chunk(self::CHUNK, function (Collection $rows) use ($teams, $villages, $defaultVillageId, $eligibleByTeam, $timeRanges, &$extraDays): void {
             $employees = $this->legacy()->table('intervention_planning_employe')
                 ->whereIn('intervention_planning_id', $rows->pluck('id'))
                 ->get()
                 ->groupBy('intervention_planning_id');
 
             $entries = [];
-            $dates = [];
             $pivots = [];
 
             foreach ($rows as $row) {
@@ -564,7 +572,7 @@ final class LegacyImportService
                 }
 
                 $teamId = $teams[$row->category_id];
-                $entries[] = [
+                $entry = [
                     'id' => $row->id,
                     'team_id' => $teamId,
                     'user_id' => $this->userId($row->user_add),
@@ -572,33 +580,41 @@ final class LegacyImportService
                     'building_id' => null,
                     'location_detail' => Str::limit($location !== '' ? $location : self::DEFAULT_VILLAGE, 252),
                     'description' => $row->description,
-                    'starts_at' => $timeRange[0] ?? self::DEFAULT_STARTS_AT,
-                    'ends_at' => $timeRange[1] ?? self::DEFAULT_ENDS_AT,
+                    'date' => $entryDates[0],
+                    'period' => DayPeriod::fromTimeRange($timeRange[0] ?? self::DEFAULT_STARTS_AT, $timeRange[1] ?? self::DEFAULT_ENDS_AT)->value,
                     'is_eligible' => (bool) $eligibleByTeam[$teamId],
                     'created_at' => $row->created_at,
                     'updated_at' => $row->updated_at ?? $row->created_at,
                 ];
+                $entries[] = $entry;
 
-                foreach ($entryDates as $date) {
-                    $dates[] = ['planning_entry_id' => $row->id, 'date' => $date];
+                $employeeIds = $employees->get($row->id, collect())->map(fn (object $assignment): int => (int) $assignment->employe_id)->all();
+                foreach ($employeeIds as $employeeId) {
+                    $pivots[] = ['planning_entry_id' => $row->id, 'employee_id' => $employeeId];
                 }
 
-                foreach ($employees->get($row->id, collect()) as $assignment) {
-                    $pivots[] = ['planning_entry_id' => $row->id, 'employee_id' => $assignment->employe_id];
+                foreach (array_slice($entryDates, 1) as $date) {
+                    $extraDays[] = ['entry' => [...Arr::except($entry, 'id'), 'date' => $date], 'employee_ids' => $employeeIds];
                 }
             }
 
             DB::table('planning_entries')->insert($entries);
-            foreach (array_chunk($dates, 1000) as $chunk) {
-                DB::table('planning_entry_dates')->insert($chunk);
-            }
             foreach (array_chunk($pivots, 1000) as $chunk) {
                 DB::table('employee_planning_entry')->insert($chunk);
             }
 
             $this->count('Tâches de planning', count($entries));
-            $this->count('Dates de planning', count($dates));
         });
+
+        foreach ($extraDays as $extraDay) {
+            $entryId = DB::table('planning_entries')->insertGetId($extraDay['entry']);
+            DB::table('employee_planning_entry')->insert(array_map(
+                fn (int $employeeId): array => ['planning_entry_id' => $entryId, 'employee_id' => $employeeId],
+                $extraDay['employee_ids'],
+            ));
+        }
+
+        $this->count('Tâches de planning (jours supplémentaires d\'une tâche à plusieurs dates)', count($extraDays));
     }
 
     /**

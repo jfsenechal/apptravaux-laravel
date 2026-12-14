@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\DayPeriod;
 use App\Enums\WorkflowState;
 use App\Filament\Exports\InterventionExporter;
 use App\Filament\Resources\Interventions\Pages\ListInterventions;
@@ -82,28 +83,25 @@ describe('planning exports', function () {
         $this->e2 = Employee::factory()->create(['last_name' => 'Martin', 'first_name' => 'Bruno']);
         $this->planner = User::factory()->planning()->create();
 
-        $entry = function (Team $team, array $dates, array $employees, string $startsAt, string $endsAt, string $description): PlanningEntry {
+        $entry = function (Team $team, string $date, array $employees, DayPeriod $period, ?int $durationMinutes, string $description): PlanningEntry {
             $entry = PlanningEntry::factory()->create([
                 'team_id' => $team->id,
-                'starts_at' => $startsAt,
-                'ends_at' => $endsAt,
+                'date' => $date,
+                'period' => $period,
+                'duration_minutes' => $durationMinutes,
                 'description' => $description,
             ]);
-
-            foreach ($dates as $date) {
-                $entry->dates()->create(['date' => $date]);
-            }
 
             $entry->employees()->attach(collect($employees)->pluck('id'));
 
             return $entry;
         };
 
-        // E1: 4h on two April dates + 3.5h on one April date = 11.5h.
-        $this->mowing = $entry($this->team, ['2026-04-14', '2026-04-15'], [$this->e1], '07:00:00', '11:00:00', 'Tonte du stade');
-        $this->hedges = $entry($this->team, ['2026-04-20'], [$this->e1, $this->e2], '08:00:00', '11:30:00', 'Taille des haies');
-        $this->march = $entry($this->team, ['2026-03-31'], [$this->e2], '07:00:00', '12:00:00', 'Ramassage des feuilles');
-        $this->otherTeamEntry = $entry($this->otherTeam, ['2026-04-15'], [$this->e2], '07:00:00', '12:00:00', 'Rebouchage des nids');
+        // E1: 9h expected for the full day without feedback + 3.5h reported = 12.5h.
+        $this->hedges = $entry($this->team, '2026-04-20', [$this->e1, $this->e2], DayPeriod::Afternoon, 210, 'Taille des haies');
+        $this->mowing = $entry($this->team, '2026-04-14', [$this->e1], DayPeriod::FullDay, null, 'Tonte du stade');
+        $this->march = $entry($this->team, '2026-03-31', [$this->e2], DayPeriod::Morning, null, 'Ramassage des feuilles');
+        $this->otherTeamEntry = $entry($this->otherTeam, '2026-04-15', [$this->e2], DayPeriod::Morning, null, 'Rebouchage des nids');
     });
 
     it('validates the planning PDF request', function (array $query, int $status) {
@@ -176,7 +174,7 @@ describe('planning exports', function () {
 
         // The reader skips the empty spacer row: locate the header by content.
         $titleRow = $rows[0];
-        $headerIndex = array_search('Date(s)', array_column($rows, 0), true);
+        $headerIndex = array_search('Date', array_column($rows, 0), true);
         $header = $rows[$headerIndex];
         $dataRows = array_slice($rows, $headerIndex + 1, -1);
         $totalRow = end($rows);
@@ -185,16 +183,17 @@ describe('planning exports', function () {
         $e2Column = array_search('Martin Bruno', $header, true);
 
         expect($titleRow[0])->toBe('Planning Espaces verts — 04/2026')
-            ->and($e1Column)->toBe(9)
-            ->and($e2Column)->toBe(10)
+            ->and($e1Column)->toBe(8)
+            ->and($e2Column)->toBe(9)
             ->and($dataRows)->toHaveCount(2)
-            ->and($dataRows[0][0])->toBe('14/04/2026, 15/04/2026')
-            ->and($dataRows[0][1])->toBe('Tonte du stade')
+            ->and($dataRows[0][0])->toBe('14/04/2026')
+            ->and($dataRows[0][1])->toBe('Toute la journée')
+            ->and($dataRows[0][2])->toBe('Tonte du stade')
             ->and($dataRows[0][$e1Column])->toEqual(1)
             ->and($dataRows[0][$e2Column])->toBe('')
-            ->and($dataRows[1][1])->toBe('Taille des haies')
+            ->and($dataRows[1][2])->toBe('Taille des haies')
             ->and($totalRow[0])->toBe('Total heures')
-            ->and((float) $totalRow[$e1Column])->toBe(11.5)
+            ->and((float) $totalRow[$e1Column])->toBe(12.5)
             ->and((float) $totalRow[$e2Column])->toBe(3.5);
     });
 });

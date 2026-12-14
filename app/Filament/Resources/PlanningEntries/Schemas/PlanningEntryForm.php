@@ -4,20 +4,18 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PlanningEntries\Schemas;
 
+use App\Enums\DayPeriod;
 use App\Models\Employee;
 use App\Models\PlanningEntry;
 use App\Models\Team;
 use App\Rules\SpecificLocation;
 use App\Services\Planning\PlanningConflictService;
-use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -81,36 +79,22 @@ final class PlanningEntryForm
                             ->dehydrateStateUsing(fn (?string $state): string => SpecificLocation::normalize($state))
                             ->columnSpanFull(),
                     ]),
-                Section::make('Horaire et dates')
+                Section::make('Date et ouvriers')
+                    ->description('L’horaire précis sera indiqué par le retour des ouvriers.')
                     ->columns(2)
                     ->schema([
-                        TimePicker::make('starts_at')
-                            ->label('Début')
-                            ->seconds(false)
-                            ->required(),
-                        TimePicker::make('ends_at')
-                            ->label('Fin')
-                            ->seconds(false)
+                        DatePicker::make('date')
+                            ->label('Date')
                             ->required()
-                            ->after('starts_at')
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
+                        ToggleButtons::make('period')
+                            ->label('Période')
+                            ->options(DayPeriod::class)
+                            ->default(DayPeriod::FullDay)
+                            ->inline()
+                            ->required()
                             ->rules([self::overlapRule(...)]),
-                        Repeater::make('dates')
-                            ->label('Dates')
-                            ->relationship('dates')
-                            ->schema([
-                                DatePicker::make('date')
-                                    ->label('Date')
-                                    ->required()
-                                    ->native(false)
-                                    ->displayFormat('d/m/Y')
-                                    ->distinct(),
-                            ])
-                            ->minItems(1)
-                            ->defaultItems(1)
-                            ->grid(4)
-                            ->addActionLabel('Ajouter une date')
-                            ->reorderable(false)
-                            ->columnSpanFull(),
                         Select::make('employees')
                             ->label('Ouvriers')
                             ->relationship('employees', 'last_name', fn (Builder $query): Builder => $query->orderBy('last_name'))
@@ -150,13 +134,10 @@ final class PlanningEntryForm
     private static function overlapRule(Get $get, ?PlanningEntry $record): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
-            $dates = collect($get('dates') ?? [])->pluck('date')->filter()->all();
-
             $conflicts = app(PlanningConflictService::class)->find(
-                $dates,
+                $get('date'),
                 (array) ($get('employees') ?? []),
-                (string) $get('starts_at'),
-                (string) $value,
+                $value instanceof DayPeriod ? $value : (string) $value,
                 $record?->getKey(),
             );
 
@@ -165,11 +146,10 @@ final class PlanningEntryForm
             }
 
             $fail('Chevauchement : '.$conflicts->take(5)->map(fn (array $conflict): string => sprintf(
-                '%s le %s avec la tâche n°%d (%s)',
+                '%s avec la tâche n°%d (%s)',
                 $conflict['employee']->full_name,
-                CarbonImmutable::parse($conflict['date'])->format('d/m/Y'),
                 $conflict['entry']->id,
-                $conflict['entry']->time_range,
+                $conflict['entry']->period->getLabel(),
             ))->implode(' ; '));
         };
     }

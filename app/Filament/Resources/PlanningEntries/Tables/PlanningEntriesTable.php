@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PlanningEntries\Tables;
 
+use App\Filament\Resources\PlanningEntries\Actions\PlanningFeedbackAction;
 use App\Models\Employee;
 use App\Models\PlanningEntry;
 use Carbon\CarbonImmutable;
@@ -28,23 +29,19 @@ final class PlanningEntriesTable
         return $table
             ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('dates.date')
-                    ->label('Date(s)')
+                TextColumn::make('date')
+                    ->label('Date')
                     ->date('d/m/Y')
-                    ->listWithLineBreaks()
-                    ->limitList(3)
-                    ->expandableLimitedList(),
+                    ->sortable(),
+                TextColumn::make('period')
+                    ->label('Période')
+                    ->badge()
+                    ->color('gray'),
                 TextColumn::make('team.name')
                     ->label('Équipe')
                     ->badge()
                     ->color('gray')
                     ->sortable(),
-                TextColumn::make('time_range')
-                    ->label('Horaire')
-                    ->state(fn (PlanningEntry $record): string => $record->time_range),
-                TextColumn::make('duration')
-                    ->label('Durée')
-                    ->state(fn (PlanningEntry $record): string => sprintf('%dh%02d', intdiv($record->duration_minutes, 60), $record->duration_minutes % 60)),
                 TextColumn::make('description')
                     ->label('Description')
                     ->limit(60)
@@ -63,6 +60,10 @@ final class PlanningEntriesTable
                 IconColumn::make('is_eligible')
                     ->label('Éligible')
                     ->boolean(),
+                TextColumn::make('duration_minutes')
+                    ->label('Durée (retour)')
+                    ->formatStateUsing(fn (int $state): string => PlanningEntry::formatMinutes($state))
+                    ->placeholder('—'),
                 TextColumn::make('creator.name')
                     ->label('Encodé par')
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -81,10 +82,10 @@ final class PlanningEntriesTable
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         $data['month'] ?? null,
-                        fn (Builder $query, string $month): Builder => $query->whereHas('dates', fn (Builder $dates): Builder => $dates->whereBetween('date', [
+                        fn (Builder $query, string $month): Builder => $query->whereBetween('date', [
                             CarbonImmutable::parse($month)->startOfMonth()->toDateString(),
                             CarbonImmutable::parse($month)->endOfMonth()->toDateString(),
-                        ])),
+                        ]),
                     ))
                     ->indicateUsing(fn (array $data): ?string => filled($data['month'] ?? null)
                         ? 'Mois : '.CarbonImmutable::parse($data['month'])->format('m/Y')
@@ -98,7 +99,7 @@ final class PlanningEntriesTable
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         $data['day'] ?? null,
-                        fn (Builder $query, string $day): Builder => $query->whereHas('dates', fn (Builder $dates): Builder => $dates->whereDate('date', $day)),
+                        fn (Builder $query, string $day): Builder => $query->whereDate('date', $day),
                     )),
                 SelectFilter::make('employee')
                     ->label('Ouvrier')
@@ -111,8 +112,17 @@ final class PlanningEntriesTable
                     ->relationship('village', 'name'),
                 TernaryFilter::make('is_eligible')
                     ->label('Éligible'),
+                TernaryFilter::make('feedback')
+                    ->label('Retour')
+                    ->trueLabel('Reçu')
+                    ->falseLabel('En attente')
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereNotNull('duration_minutes'),
+                        false: fn (Builder $query): Builder => $query->where('is_eligible', true)->whereNull('duration_minutes'),
+                    ),
             ])
             ->recordActions([
+                PlanningFeedbackAction::make(),
                 ViewAction::make(),
                 EditAction::make(),
                 DeleteAction::make(),

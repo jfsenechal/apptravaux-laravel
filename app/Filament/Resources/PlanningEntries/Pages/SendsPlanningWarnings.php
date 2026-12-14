@@ -18,7 +18,7 @@ trait SendsPlanningWarnings
         /** @var PlanningEntry $entry */
         $entry = $this->record;
 
-        $warnings = app(PlanningWorkloadService::class)->warningsFor($entry->fresh(['dates', 'employees']) ?? $entry);
+        $warnings = app(PlanningWorkloadService::class)->warningsFor($entry->fresh(['employees']) ?? $entry);
 
         if ($warnings === []) {
             return;

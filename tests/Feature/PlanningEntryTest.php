@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\DayPeriod;
 use App\Filament\Resources\PlanningEntries\Pages\CreatePlanningEntry;
 use App\Filament\Resources\PlanningEntries\Pages\EditPlanningEntry;
 use App\Filament\Resources\PlanningEntries\Pages\ListPlanningEntries;
+use App\Filament\Resources\PlanningEntries\Pages\ViewPlanningEntry;
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use App\Models\Absence;
 use App\Models\Employee;
@@ -13,7 +15,6 @@ use App\Models\Team;
 use App\Models\User;
 use App\Models\Village;
 use Filament\Actions\Testing\TestAction;
-use Filament\Forms\Components\Repeater;
 use Filament\Notifications\Notification;
 
 use function Pest\Laravel\actingAs;
@@ -21,8 +22,6 @@ use function Pest\Laravel\assertDatabaseCount;
 use function Pest\Livewire\livewire;
 
 beforeEach(function () {
-    $this->undoRepeaterFake = Repeater::fake();
-
     $this->team = Team::factory()->create(['name' => 'Espaces verts', 'default_eligible' => true]);
     $this->otherTeam = Team::factory()->create(['name' => 'Voirie', 'default_eligible' => false]);
     $this->e1 = Employee::factory()->create(['last_name' => 'Dupont', 'first_name' => 'Alain']);
@@ -35,26 +34,17 @@ beforeEach(function () {
     actingAs($this->planner);
 });
 
-afterEach(function () {
-    ($this->undoRepeaterFake)();
-});
-
 /**
- * @param  list<string>  $dates
  * @param  list<Employee>  $employees
  */
-function existingEntry(array $dates, array $employees, string $startsAt, string $endsAt, array $attributes = []): PlanningEntry
+function existingEntry(string $date, array $employees, DayPeriod $period, array $attributes = []): PlanningEntry
 {
     $entry = PlanningEntry::factory()->create([
         'user_id' => test()->planner->id,
-        'starts_at' => $startsAt,
-        'ends_at' => $endsAt,
+        'date' => $date,
+        'period' => $period,
         ...$attributes,
     ]);
-
-    foreach ($dates as $date) {
-        $entry->dates()->create(['date' => $date]);
-    }
 
     $entry->employees()->attach(collect($employees)->pluck('id'));
 
@@ -71,9 +61,8 @@ function planningFormData(array $overrides = []): array
         'description' => 'Tonte du terrain de football',
         'village_id' => $test->village->id,
         'location_detail' => 'Rue du Parc 12',
-        'starts_at' => '07:00',
-        'ends_at' => '12:00',
-        'dates' => [['date' => '2026-04-15']],
+        'date' => '2026-04-15',
+        'period' => DayPeriod::Morning->value,
         'employees' => [$test->e1->id],
         ...$overrides,
     ];
@@ -88,44 +77,34 @@ function createPlanning(array $overrides = []): Livewire\Features\SupportTesting
 
 describe('overlap rule', function () {
     beforeEach(function () {
-        $this->x = existingEntry(['2026-04-15'], [$this->e1], '07:00:00', '12:00:00');
+        $this->x = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning);
     });
 
-    it('allows touching intervals', function () {
-        createPlanning(['starts_at' => '12:00', 'ends_at' => '16:00'])->assertHasNoFormErrors();
+    it('allows the afternoon when the morning is taken', function () {
+        createPlanning(['period' => DayPeriod::Afternoon->value])->assertHasNoFormErrors();
 
         assertDatabaseCount('planning_entries', 2);
     });
 
-    it('rejects an overlapping interval and writes nothing', function () {
-        createPlanning(['starts_at' => '11:59', 'ends_at' => '16:00'])
-            ->assertHasFormErrors(['ends_at'])
-            ->assertSee("Dupont Alain le 15/04/2026 avec la tâche n°{$this->x->id}");
+    it('rejects an overlapping period and writes nothing', function (DayPeriod $period) {
+        createPlanning(['period' => $period->value])
+            ->assertHasFormErrors(['period'])
+            ->assertSee("Dupont Alain avec la tâche n°{$this->x->id} (Matin)");
 
         assertDatabaseCount('planning_entries', 1);
-        assertDatabaseCount('planning_entry_dates', 1);
-    });
+    })->with([DayPeriod::Morning, DayPeriod::FullDay]);
 
-    it('allows the same times for another employee or another date', function (array $overrides) {
-        createPlanning(['starts_at' => '11:00', 'ends_at' => '16:00', ...$overrides])->assertHasNoFormErrors();
+    it('allows the same period for another employee or another date', function (array $overrides) {
+        createPlanning($overrides)->assertHasNoFormErrors();
     })->with([
         'other employee' => fn () => ['employees' => [$this->e2->id]],
-        'other date' => [['dates' => [['date' => '2026-04-16']]]],
+        'other date' => [['date' => '2026-04-16']],
     ]);
 
-    it('rejects intervals containing or inside the existing one', function (string $startsAt, string $endsAt) {
-        createPlanning(['starts_at' => $startsAt, 'ends_at' => $endsAt])->assertHasFormErrors(['ends_at']);
-    })->with([
-        'containing' => ['06:00', '16:00'],
-        'inside' => ['09:00', '10:00'],
-    ]);
+    it('rejects any period when the full day is taken', function () {
+        existingEntry('2026-04-16', [$this->e1], DayPeriod::FullDay);
 
-    it('rejects when only one of several dates conflicts', function () {
-        createPlanning([
-            'starts_at' => '09:00',
-            'ends_at' => '10:00',
-            'dates' => [['date' => '2026-04-14'], ['date' => '2026-04-15']],
-        ])->assertHasFormErrors(['ends_at']);
+        createPlanning(['date' => '2026-04-16', 'period' => DayPeriod::Afternoon->value])->assertHasFormErrors(['period']);
     });
 
     it('ignores the edited entry itself', function () {
@@ -135,32 +114,34 @@ describe('overlap rule', function () {
     });
 
     it('rejects an edit that creates a conflict until the employee is removed', function () {
-        existingEntry(['2026-04-15'], [$this->e1], '14:00:00', '15:00:00');
+        existingEntry('2026-04-15', [$this->e1], DayPeriod::Afternoon);
 
         livewire(EditPlanningEntry::class, ['record' => $this->x->id])
-            ->fillForm(['starts_at' => '13:00', 'ends_at' => '17:00'])
+            ->fillForm(['period' => DayPeriod::FullDay->value])
             ->call('save')
-            ->assertHasFormErrors(['ends_at']);
+            ->assertHasFormErrors(['period']);
 
         livewire(EditPlanningEntry::class, ['record' => $this->x->id])
-            ->fillForm(['starts_at' => '13:00', 'ends_at' => '17:00', 'employees' => [$this->e2->id]])
+            ->fillForm(['period' => DayPeriod::FullDay->value, 'employees' => [$this->e2->id]])
             ->call('save')
             ->assertHasNoFormErrors();
 
-        expect($this->x->refresh()->starts_at)->toStartWith('13:00');
+        expect($this->x->refresh()->period)->toBe(DayPeriod::FullDay);
     });
 });
 
-it('stores the entry with its dates, employees and creator', function () {
+it('stores the entry with its date, period, employees and creator', function () {
     createPlanning([
-        'dates' => [['date' => '2026-04-15'], ['date' => '2026-04-17']],
+        'period' => DayPeriod::FullDay->value,
         'employees' => [$this->e1->id, $this->e3->id],
     ])->assertHasNoFormErrors();
 
     $entry = PlanningEntry::query()->sole();
 
     expect($entry->user_id)->toBe($this->planner->id)
-        ->and($entry->dates->map(fn ($date) => $date->date->toDateString())->all())->toBe(['2026-04-15', '2026-04-17'])
+        ->and($entry->date->toDateString())->toBe('2026-04-15')
+        ->and($entry->period)->toBe(DayPeriod::FullDay)
+        ->and($entry->duration_minutes)->toBeNull()
         ->and($entry->employees->pluck('id')->sort()->values()->all())->toBe([$this->e1->id, $this->e3->id]);
 });
 
@@ -186,7 +167,7 @@ describe('eligibility', function () {
     });
 
     it('is not changed by a team change on edit', function () {
-        $entry = existingEntry(['2026-04-15'], [$this->e1], '07:00:00', '12:00:00', ['team_id' => $this->team->id, 'is_eligible' => true]);
+        $entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning, ['team_id' => $this->team->id, 'is_eligible' => true]);
 
         livewire(EditPlanningEntry::class, ['record' => $entry->id])
             ->fillForm(['team_id' => $this->otherTeam->id])
@@ -227,27 +208,20 @@ it('normalizes the location whitespace', function () {
     expect(PlanningEntry::query()->sole()->location_detail)->toBe('Rue du Parc');
 });
 
-it('requires at least one date', function () {
-    createPlanning(['dates' => []])->assertHasFormErrors(['dates']);
-});
-
-it('rejects duplicate dates', function () {
-    createPlanning(['dates' => [['date' => '2026-04-15'], ['date' => '2026-04-15']]])
-        ->assertHasFormErrors(['dates.0.date', 'dates.1.date']);
-
-    assertDatabaseCount('planning_entries', 0);
+it('requires a date and a period', function () {
+    createPlanning(['date' => null, 'period' => null])->assertHasFormErrors(['date' => 'required', 'period' => 'required']);
 });
 
 it('warns after save when an employee exceeds nine hours', function () {
-    existingEntry(['2026-04-15'], [$this->e1], '07:00:00', '12:00:00');
+    existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning, ['duration_minutes' => 330]);
 
-    createPlanning(['starts_at' => '12:00', 'ends_at' => '16:30'])
+    createPlanning(['period' => DayPeriod::Afternoon->value])
         ->assertHasNoFormErrors()
         ->assertNotified(
             Notification::make()
                 ->warning()
                 ->title('Points d’attention')
-                ->body('Dupont Alain : 9h30 planifiées le 15/04/2026 (plus de 9 h)')
+                ->body('Dupont Alain : 9h30 de travail le 15/04/2026 (plus de 9 h)')
                 ->persistent(),
         );
 });
@@ -283,7 +257,7 @@ describe('authorization', function () {
     });
 
     it('forbids editing entries of other users except for admins', function () {
-        $entry = existingEntry(['2026-04-15'], [$this->e1], '07:00:00', '12:00:00', ['user_id' => User::factory()->planning()->create()->id]);
+        $entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning, ['user_id' => User::factory()->planning()->create()->id]);
 
         $this->get(PlanningEntryResource::getUrl('edit', ['record' => $entry]))->assertForbidden();
 
@@ -300,9 +274,9 @@ describe('authorization', function () {
 
 describe('filters', function () {
     it('filters by month', function () {
-        $march = existingEntry(['2026-03-31'], [$this->e1], '07:00:00', '12:00:00');
-        $april = existingEntry(['2026-04-10'], [$this->e1], '07:00:00', '12:00:00');
-        $may = existingEntry(['2026-05-01'], [$this->e1], '07:00:00', '12:00:00');
+        $march = existingEntry('2026-03-31', [$this->e1], DayPeriod::Morning);
+        $april = existingEntry('2026-04-10', [$this->e1], DayPeriod::Morning);
+        $may = existingEntry('2026-05-01', [$this->e1], DayPeriod::Morning);
 
         livewire(ListPlanningEntries::class)
             ->loadTable()
@@ -312,8 +286,8 @@ describe('filters', function () {
     });
 
     it('filters by employee', function () {
-        $withE3 = existingEntry(['2026-04-10'], [$this->e3], '07:00:00', '12:00:00');
-        $withoutE3 = existingEntry(['2026-04-10'], [$this->e1], '07:00:00', '12:00:00');
+        $withE3 = existingEntry('2026-04-10', [$this->e3], DayPeriod::Morning);
+        $withoutE3 = existingEntry('2026-04-10', [$this->e1], DayPeriod::Morning);
 
         livewire(ListPlanningEntries::class)
             ->loadTable()
@@ -321,5 +295,57 @@ describe('filters', function () {
             ->filterTable('employee', $this->e3->id)
             ->assertCanSeeTableRecords([$withE3])
             ->assertCanNotSeeTableRecords([$withoutE3]);
+    });
+});
+
+describe('workers feedback', function () {
+    beforeEach(function () {
+        $this->entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning);
+    });
+
+    it('records the duration and the actual date of the work', function () {
+        livewire(ListPlanningEntries::class)
+            ->filterTable('month', ['month' => '2026-04-01'])
+            ->callAction(TestAction::make('feedback')->table($this->entry), [
+                'date' => '2026-04-16',
+                'duration_minutes' => 210,
+            ])
+            ->assertHasNoFormErrors()
+            ->assertNotified('Retour enregistré.');
+
+        $this->entry->refresh();
+
+        expect($this->entry->duration_minutes)->toBe(210)
+            ->and($this->entry->date->toDateString())->toBe('2026-04-16')
+            ->and($this->entry->effective_minutes)->toBe(210);
+    });
+
+    it('prefills the planned date and validates the duration', function (mixed $duration, string $rule) {
+        livewire(ViewPlanningEntry::class, ['record' => $this->entry->id])
+            ->mountAction('feedback')
+            ->assertSchemaStateSet(['date' => '2026-04-15'])
+            ->fillForm(['duration_minutes' => $duration])
+            ->callMountedAction()
+            ->assertHasFormErrors(['duration_minutes' => $rule]);
+
+        expect($this->entry->refresh()->duration_minutes)->toBeNull();
+    })->with([
+        'missing' => [null, 'required'],
+        'zero' => [0, 'min'],
+        'more than a day' => [24 * 60 + 1, 'max'],
+    ]);
+
+    it('is hidden for entries that need no feedback', function () {
+        $this->entry->update(['is_eligible' => false]);
+
+        livewire(ViewPlanningEntry::class, ['record' => $this->entry->id])
+            ->assertActionHidden('feedback');
+    });
+
+    it('is forbidden on entries of other users', function () {
+        $this->entry->update(['user_id' => User::factory()->planning()->create()->id]);
+
+        livewire(ViewPlanningEntry::class, ['record' => $this->entry->id])
+            ->assertActionHidden('feedback');
     });
 });

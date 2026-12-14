@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\DayPeriod;
 use Carbon\CarbonImmutable;
 use Database\Factories\PlanningEntryFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -11,12 +12,16 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final class PlanningEntry extends Model
 {
     /** @use HasFactory<PlanningEntryFactory> */
     use HasFactory;
+
+    public static function formatMinutes(int $minutes): string
+    {
+        return sprintf('%dh%02d', intdiv($minutes, 60), $minutes % 60);
+    }
 
     /**
      * @return BelongsTo<Team, $this>
@@ -51,14 +56,6 @@ final class PlanningEntry extends Model
     }
 
     /**
-     * @return HasMany<PlanningEntryDate, $this>
-     */
-    public function dates(): HasMany
-    {
-        return $this->hasMany(PlanningEntryDate::class)->orderBy('date');
-    }
-
-    /**
      * @return BelongsToMany<Employee, $this>
      */
     public function employees(): BelongsToMany
@@ -66,30 +63,37 @@ final class PlanningEntry extends Model
         return $this->belongsToMany(Employee::class);
     }
 
-    /**
-     * @return Attribute<int, never>
-     */
-    protected function durationMinutes(): Attribute
+    public function hasFeedback(): bool
     {
-        return Attribute::get(function (): int {
-            $start = CarbonImmutable::parse($this->starts_at);
-            $end = CarbonImmutable::parse($this->ends_at);
-
-            return (int) $start->diffInMinutes($end);
-        });
+        return $this->duration_minutes !== null;
     }
 
     /**
-     * @return Attribute<non-falsy-string, never>
+     * Stores the day only, so range filters match on every driver.
+     *
+     * @return Attribute<never, string>
      */
-    protected function timeRange(): Attribute
+    protected function date(): Attribute
     {
-        return Attribute::get(fn (): string => mb_substr((string) $this->starts_at, 0, 5).'–'.mb_substr((string) $this->ends_at, 0, 5));
+        return Attribute::set(fn (mixed $value): string => CarbonImmutable::parse($value)->toDateString());
+    }
+
+    /**
+     * Duration reported by the workers, or the period's expected duration until they report it.
+     *
+     * @return Attribute<int, never>
+     */
+    protected function effectiveMinutes(): Attribute
+    {
+        return Attribute::get(fn (): int => $this->duration_minutes ?? $this->period->plannedMinutes());
     }
 
     protected function casts(): array
     {
         return [
+            'date' => 'date',
+            'period' => DayPeriod::class,
+            'duration_minutes' => 'integer',
             'is_eligible' => 'boolean',
         ];
     }

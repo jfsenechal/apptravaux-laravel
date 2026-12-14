@@ -24,8 +24,8 @@
         <table>
             <thead>
                 <tr>
-                    <th>Date(s)</th>
-                    <th>Horaire</th>
+                    <th>Date</th>
+                    <th>Période</th>
                     <th>Durée</th>
                     <th>Lieu</th>
                     <th>Éligible</th>
@@ -36,13 +36,9 @@
             <tbody>
                 @foreach ($entries as $entry)
                     <tr>
-                        <td class="nowrap">
-                            @foreach ($entry->dates as $entryDate)
-                                {{ $entryDate->date->format('d/m/Y') }}@if (! $loop->last)<br>@endif
-                            @endforeach
-                        </td>
-                        <td class="nowrap">{{ $entry->time_range }}</td>
-                        <td class="nowrap">{{ sprintf('%dh%02d', intdiv($entry->duration_minutes, 60), $entry->duration_minutes % 60) }}</td>
+                        <td class="nowrap">{{ $entry->date->format('d/m/Y') }}</td>
+                        <td class="nowrap">{{ $entry->period->getLabel() }}</td>
+                        <td class="nowrap">{{ $entry->hasFeedback() ? \App\Models\PlanningEntry::formatMinutes($entry->duration_minutes) : '—' }}</td>
                         <td>
                             <strong>{{ $entry->village->name }}</strong><br>
                             {{ $entry->location_detail }}
@@ -53,7 +49,7 @@
                         <td>{{ $entry->is_eligible ? 'Oui' : 'Non' }}</td>
                         <td>
                             @foreach ($entry->employees as $employee)
-                                @php($absent = $entry->dates->contains(fn ($entryDate) => $employee->isAbsentOn($entryDate->date)))
+                                @php($absent = $employee->isAbsentOn($entry->date))
                                 <span @class(['absent' => $absent])>{{ $employee->full_name }}@if ($absent) (abs)@endif</span>@if (! $loop->last), @endif
                             @endforeach
                         </td>

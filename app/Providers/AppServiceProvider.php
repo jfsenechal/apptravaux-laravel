@@ -10,6 +10,7 @@ use App\Auth\LdapDirectoryAuthenticator;
 use App\Models\Building;
 use App\Models\Category;
 use App\Models\Domain;
+use App\Models\PlanningCategory;
 use App\Models\Priority;
 use App\Models\Service;
 use App\Models\Status;
@@ -70,7 +71,7 @@ final class AppServiceProvider extends ServiceProvider
 
     private function configurePolicies(): void
     {
-        foreach ([Status::class, Priority::class, Category::class, Domain::class, Service::class, Building::class] as $model) {
+        foreach ([Status::class, Priority::class, Category::class, PlanningCategory::class, Domain::class, Service::class, Building::class] as $model) {
             Gate::policy($model, ReferenceDataPolicy::class);
         }
     }
@@ -93,6 +94,7 @@ final class AppServiceProvider extends ServiceProvider
                 ->deferLoading();
         });
     }
+
     private function configureRichEditor(): void
     {
         RichEditor::configureUsing(function (RichEditor $richEditor): void {

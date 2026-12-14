@@ -9,6 +9,8 @@ use App\Filament\Resources\Employees\EmployeeResource;
 use App\Filament\Resources\Employees\Pages\EditEmployee;
 use App\Filament\Resources\Employees\RelationManagers\AbsencesRelationManager;
 use App\Filament\Resources\Interventions\InterventionResource;
+use App\Filament\Resources\PlanningCategories\Pages\ManagePlanningCategories;
+use App\Filament\Resources\PlanningCategories\PlanningCategoryResource;
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use App\Filament\Resources\Priorities\PriorityResource;
 use App\Filament\Resources\Services\ServiceResource;
@@ -21,6 +23,7 @@ use App\Filament\Resources\Villages\Pages\ManageVillages;
 use App\Filament\Resources\Villages\VillageResource;
 use App\Models\Employee;
 use App\Models\Intervention;
+use App\Models\PlanningCategory;
 use App\Models\PlanningEntry;
 use App\Models\Status;
 use App\Models\Team;
@@ -39,6 +42,7 @@ it('forbids reference data and users to non-admins', function (string $url) {
     $this->get($url)->assertForbidden();
 })->with([
     'statuses' => fn () => StatusResource::getUrl('index'),
+    'planning categories' => fn () => PlanningCategoryResource::getUrl('index'),
     'users' => fn () => UserResource::getUrl('index'),
 ]);
 
@@ -96,6 +100,49 @@ it('deletes an unused status', function () {
         ->callAction(TestAction::make(DeleteAction::class)->table($status));
 
     $this->assertModelMissing($status);
+});
+
+describe('planning categories', function () {
+    it('creates, renames and deletes a planning category', function () {
+        livewire(ManagePlanningCategories::class)
+            ->callAction(CreateAction::class, data: ['name' => 'Cimetières'])
+            ->assertHasNoFormErrors();
+
+        $category = PlanningCategory::query()->where('name', 'Cimetières')->sole();
+
+        livewire(ManagePlanningCategories::class)
+            ->loadTable()
+            ->callAction(TestAction::make(EditAction::class)->table($category), data: ['name' => 'Cimetières et ossuaires'])
+            ->assertHasNoFormErrors();
+
+        expect($category->refresh()->name)->toBe('Cimetières et ossuaires');
+
+        livewire(ManagePlanningCategories::class)
+            ->loadTable()
+            ->callAction(TestAction::make(DeleteAction::class)->table($category));
+
+        $this->assertModelMissing($category);
+    });
+
+    it('requires a unique name', function () {
+        PlanningCategory::factory()->create(['name' => 'Ouvriers']);
+
+        livewire(ManagePlanningCategories::class)
+            ->callAction(CreateAction::class, data: ['name' => 'Ouvriers'])
+            ->assertHasFormErrors(['name' => 'unique']);
+    });
+
+    it('refuses to delete a category used by the planning', function () {
+        $category = PlanningCategory::factory()->create();
+        PlanningEntry::factory()->create(['planning_category_id' => $category->id]);
+
+        livewire(ManagePlanningCategories::class)
+            ->loadTable()
+            ->callAction(TestAction::make(DeleteAction::class)->table($category))
+            ->assertNotified('Impossible de supprimer : élément utilisé.');
+
+        $this->assertModelExists($category);
+    });
 });
 
 it('adds and removes workers of a team', function () {

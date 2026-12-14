@@ -98,6 +98,25 @@ it('deletes an unused status', function () {
     $this->assertModelMissing($status);
 });
 
+it('adds and removes workers of a team', function () {
+    [$kept, $removed, $added] = Employee::factory()->count(3)->create();
+
+    livewire(ManageTeams::class)
+        ->callAction(CreateAction::class, data: ['name' => 'Voirie', 'default_eligible' => true, 'employees' => [$kept->id, $removed->id]])
+        ->assertHasNoFormErrors();
+
+    $team = Team::query()->where('name', 'Voirie')->sole();
+    expect($team->employees()->pluck('employees.id')->sort()->values()->all())->toBe([$kept->id, $removed->id]);
+
+    livewire(ManageTeams::class)
+        ->loadTable()
+        ->callAction(TestAction::make(EditAction::class)->table($team), data: ['employees' => [$kept->id, $added->id]])
+        ->assertHasNoFormErrors();
+
+    expect($team->employees()->pluck('employees.id')->sort()->values()->all())->toBe([$kept->id, $added->id])
+        ->and($removed->exists())->toBeTrue();
+});
+
 it('refuses to delete a team used by the planning', function () {
     $team = Team::factory()->create();
     PlanningEntry::factory()->create(['team_id' => $team->id]);

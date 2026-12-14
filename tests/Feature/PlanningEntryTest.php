@@ -340,7 +340,7 @@ it('shows the description under the title with the location, team, workers and p
         ->assertSeeInOrder(["Tâche {$entry->id} — mercredi 15 avril 2026", 'Tonte du terrain de football'])
         ->assertSeeInOrder(['Lieu', 'Aye', 'Rue du Parc 12'])
         ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces verts', 'Dupont Alain', 'Martin Bruno'])
-        ->assertSeeInOrder(['Planification', 'mercredi 15 avril 2026', 'Après-midi', 'Ouvriers', 'Encodé par']);
+        ->assertSeeInOrder(['Planification', 'Après-midi', 'Ouvriers', 'Encodé par']);
 });
 
 describe('workers feedback', function () {

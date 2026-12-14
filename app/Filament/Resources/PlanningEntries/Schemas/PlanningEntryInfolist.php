@@ -10,9 +10,6 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\FontWeight;
-use Filament\Support\Enums\TextSize;
-use Filament\Support\Icons\Heroicon;
 
 /**
  * The description is shown as the page subheading (see ViewPlanningEntry).
@@ -50,6 +47,7 @@ final class PlanningEntryInfolist
                     ]),
                 Section::make('Planification')
                     ->columnSpan(1)
+                    ->columns(2)
                     ->schema([
                         TextEntry::make('period')->label('Période')->badge()->color('gray'),
                         TextEntry::make('category.name')->label('Catégorie')->placeholder('—'),

@@ -326,6 +326,23 @@ describe('filters', function () {
     });
 });
 
+it('shows the description under the title with the location, team, workers and planning details', function () {
+    $entry = existingEntry('2026-04-15', [$this->e1, $this->e2], DayPeriod::Afternoon, [
+        'team_id' => $this->team->id,
+        'planning_category_id' => $this->category->id,
+        'village_id' => $this->village->id,
+        'location_detail' => 'Rue du Parc 12',
+        'description' => 'Tonte du terrain de football',
+    ]);
+
+    $this->get(PlanningEntryResource::getUrl('view', ['record' => $entry]))
+        ->assertOk()
+        ->assertSeeInOrder(["Tâche {$entry->id} — mercredi 15 avril 2026", 'Tonte du terrain de football'])
+        ->assertSeeInOrder(['Lieu', 'Aye', 'Rue du Parc 12'])
+        ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces verts', 'Dupont Alain', 'Martin Bruno'])
+        ->assertSeeInOrder(['Planification', 'mercredi 15 avril 2026', 'Après-midi', 'Ouvriers', 'Encodé par']);
+});
+
 describe('workers feedback', function () {
     beforeEach(function () {
         $this->entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning);

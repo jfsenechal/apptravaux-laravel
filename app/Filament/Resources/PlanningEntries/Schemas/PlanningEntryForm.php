@@ -34,17 +34,6 @@ final class PlanningEntryForm
                 Section::make('Tâche')
                     ->columns(2)
                     ->schema([
-                        Select::make('team_id')
-                            ->label('Équipe')
-                            ->relationship('team', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
-                            ->required()
-                            ->live()
-                            ->afterStateUpdated(function (mixed $state, Set $set, string $operation): void {
-                                if ($operation === 'create' && filled($state)) {
-                                    // ToggleButtons::boolean() keeps its state as 1/0.
-                                    $set('is_eligible', (int) (bool) Team::query()->find($state)?->default_eligible);
-                                }
-                            }),
                         Select::make('planning_category_id')
                             ->label('Catégorie')
                             ->relationship('category', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
@@ -100,6 +89,17 @@ final class PlanningEntryForm
                             ->inline()
                             ->required()
                             ->rules([self::overlapRule(...)]),
+                         Select::make('team_id')
+                            ->label('Équipe')
+                            ->relationship('team', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(function (mixed $state, Set $set, string $operation): void {
+                                if ($operation === 'create' && filled($state)) {
+                                    // ToggleButtons::boolean() keeps its state as 1/0.
+                                    $set('is_eligible', (int) (bool) Team::query()->find($state)?->default_eligible);
+                                }
+                            }),
                         Select::make('employees')
                             ->label('Ouvriers')
                             ->relationship('employees', 'last_name', fn (Builder $query): Builder => $query->orderBy('last_name'))

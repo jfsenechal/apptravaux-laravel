@@ -17,6 +17,7 @@ final class PlanningEntryInfolist
             ->columns(2)
             ->components([
                 TextEntry::make('team.name')->label('Équipe'),
+                TextEntry::make('category.name')->label('Catégorie')->placeholder('—'),
                 TextEntry::make('date')
                     ->label('Date')
                     ->date('d/m/Y'),

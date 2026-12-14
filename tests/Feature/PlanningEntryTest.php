@@ -10,6 +10,7 @@ use App\Filament\Resources\PlanningEntries\Pages\ViewPlanningEntry;
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use App\Models\Absence;
 use App\Models\Employee;
+use App\Models\PlanningCategory;
 use App\Models\PlanningEntry;
 use App\Models\Team;
 use App\Models\User;
@@ -29,6 +30,7 @@ beforeEach(function () {
     $this->e3 = Employee::factory()->create(['last_name' => 'Zeller', 'first_name' => 'Chris']);
     $this->team->employees()->attach([$this->e1->id, $this->e2->id]);
     $this->village = Village::factory()->create(['name' => 'Aye']);
+    $this->category = PlanningCategory::factory()->create(['name' => 'Ouvriers']);
 
     $this->planner = User::factory()->planning()->create();
     actingAs($this->planner);
@@ -57,6 +59,7 @@ function planningFormData(array $overrides = []): array
 
     return [
         'team_id' => $test->team->id,
+        'planning_category_id' => $test->category->id,
         'is_eligible' => true,
         'description' => 'Tonte du terrain de football',
         'village_id' => $test->village->id,
@@ -143,6 +146,18 @@ it('stores the entry with its date, period, employees and creator', function () 
         ->and($entry->period)->toBe(DayPeriod::FullDay)
         ->and($entry->duration_minutes)->toBeNull()
         ->and($entry->employees->pluck('id')->sort()->values()->all())->toBe([$this->e1->id, $this->e3->id]);
+});
+
+it('stores the category', function () {
+    $category = PlanningCategory::factory()->create(['name' => 'Cimetières']);
+
+    createPlanning(['planning_category_id' => $category->id])->assertHasNoFormErrors();
+
+    expect(PlanningEntry::query()->sole()->planning_category_id)->toBe($category->id);
+});
+
+it('requires a category', function () {
+    createPlanning(['planning_category_id' => null])->assertHasFormErrors(['planning_category_id' => 'required']);
 });
 
 describe('eligibility', function () {
@@ -283,6 +298,19 @@ describe('filters', function () {
             ->filterTable('month', ['month' => '2026-04-01'])
             ->assertCanSeeTableRecords([$april])
             ->assertCanNotSeeTableRecords([$march, $may]);
+    });
+
+    it('filters by category', function () {
+        $category = PlanningCategory::factory()->create();
+        $withCategory = existingEntry('2026-04-10', [$this->e1], DayPeriod::Morning, ['planning_category_id' => $category->id]);
+        $withoutCategory = existingEntry('2026-04-10', [$this->e2], DayPeriod::Morning);
+
+        livewire(ListPlanningEntries::class)
+            ->loadTable()
+            ->filterTable('month', ['month' => null])
+            ->filterTable('category', $category->id)
+            ->assertCanSeeTableRecords([$withCategory])
+            ->assertCanNotSeeTableRecords([$withoutCategory]);
     });
 
     it('filters by employee', function () {

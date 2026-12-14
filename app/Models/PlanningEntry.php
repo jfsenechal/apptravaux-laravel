@@ -32,6 +32,14 @@ final class PlanningEntry extends Model
     }
 
     /**
+     * @return BelongsTo<PlanningCategory, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(PlanningCategory::class, 'planning_category_id');
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function creator(): BelongsTo

@@ -31,6 +31,7 @@ final class DatabaseSeeder extends Seeder
             BuildingSeeder::class,
             VillageSeeder::class,
             TeamSeeder::class,
+            PlanningCategorySeeder::class,
         ]);
     }
 }

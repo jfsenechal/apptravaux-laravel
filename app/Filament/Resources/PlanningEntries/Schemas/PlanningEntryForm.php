@@ -45,6 +45,11 @@ final class PlanningEntryForm
                                     $set('is_eligible', (int) (bool) Team::query()->find($state)?->default_eligible);
                                 }
                             }),
+                        Select::make('planning_category_id')
+                            ->label('Catégorie')
+                            ->relationship('category', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
+                            ->required()
+                            ->preload(),
                         ToggleButtons::make('is_eligible')
                             ->label('Éligible')
                             ->helperText('Retour des ouvriers nécessaires')

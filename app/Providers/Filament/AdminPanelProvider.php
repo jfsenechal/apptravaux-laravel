@@ -16,6 +16,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Platform;
+use Filament\Support\Enums\Width;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -39,7 +40,13 @@ final class AdminPanelProvider extends PanelProvider
                 AppAuthentication::make()
                     ->recoverable(),
             )
-            ->sidebarCollapsibleOnDesktop()
+            ->brandName('App Travaux')
+            ->sidebarFullyCollapsibleOnDesktop()
+            ->maxContentWidth(Width::Full)
+            ->sidebarWidth('17rem')
+            ->unsavedChangesAlerts()
+            ->resourceCreatePageRedirect('view')
+            ->resourceEditPageRedirect('view')
             ->databaseNotifications()
             ->navigationGroups([
                 NavigationGroup::make('Interventions'),
@@ -49,7 +56,7 @@ final class AdminPanelProvider extends PanelProvider
             ])
 //            ->topNavigation()
             ->colors([
-                'primary' => Color::Blue,
+                'primary' => Color::Pink,
             ])
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')

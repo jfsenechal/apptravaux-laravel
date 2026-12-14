@@ -15,6 +15,7 @@ use App\Models\Service;
 use App\Models\Status;
 use App\Policies\ReferenceDataPolicy;
 use Filament\Forms\Components\Field;
+use Filament\Forms\Components\RichEditor;
 use Filament\Infolists\Components\Entry;
 use Filament\Support\Components\Component;
 use Filament\Support\Concerns\Configurable;
@@ -24,6 +25,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -40,7 +42,11 @@ final class AppServiceProvider extends ServiceProvider
         $this->configurePolicies();
         $this->configurePasswords();
         $this->configureTable();
+        $this->configureRichEditor();
         $this->translatableComponents();
+        if (! app()->environment('production') && config('mail.redirect_to')) {
+            Mail::alwaysTo(config('mail.redirect_to'));
+        }
     }
 
     private function configureAuthentication(): void
@@ -85,6 +91,18 @@ final class AppServiceProvider extends ServiceProvider
         Table::configureUsing(function (Table $table): void {
             $table->striped()
                 ->deferLoading();
+        });
+    }
+    private function configureRichEditor(): void
+    {
+        RichEditor::configureUsing(function (RichEditor $richEditor): void {
+            $richEditor->toolbarButtons([
+                ['bold', 'italic', 'underline', 'strike', 'textColor', 'link', 'h2', 'h3'],
+                ['alignStart', 'alignCenter', 'alignEnd', 'alignJustify'],
+                ['bulletList', 'orderedList', 'blockquote', 'horizontalRule'],
+                ['table', 'grid'],
+                ['clearFormatting', 'undo', 'redo'],
+            ]);
         });
     }
 }

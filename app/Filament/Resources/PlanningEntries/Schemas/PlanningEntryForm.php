@@ -48,7 +48,8 @@ final class PlanningEntryForm
                                 }
                             }),
                         ToggleButtons::make('is_eligible')
-                            ->label('Éligible (travail en équipe)')
+                            ->label('Éligible')
+                            ->helperText('Retour des ouvriers nécessaires')
                             ->boolean('Oui', 'Non')
                             ->inline()
                             ->required(),
@@ -66,7 +67,6 @@ final class PlanningEntryForm
                         Select::make('village_id')
                             ->label('Village')
                             ->relationship('village', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
-                            ->required()
                             ->searchable()
                             ->preload(),
                         Select::make('building_id')
@@ -76,7 +76,6 @@ final class PlanningEntryForm
                             ->preload(),
                         TextInput::make('location_detail')
                             ->label('Rue / lieu précis')
-                            ->required()
                             ->maxLength(255)
                             ->rules([new SpecificLocation])
                             ->dehydrateStateUsing(fn (?string $state): string => SpecificLocation::normalize($state))

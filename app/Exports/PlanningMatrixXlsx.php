@@ -42,7 +42,7 @@ final readonly class PlanningMatrixXlsx
         $writer->addRow(Row::fromValues([$title]));
         $writer->addRow(Row::fromValues([]));
         $writer->addRow(Row::fromValues([
-            'Date', 'Période', 'Description', 'Village', 'Lieu', 'Bâtiment', 'Durée (h)', 'Éligible',
+            'Date', 'Période', 'Description', 'Lieu', 'Durée (h)', 'Éligible',
             ...$employees->map(fn (Employee $employee): string => $employee->full_name)->all(),
         ]));
 
@@ -60,9 +60,7 @@ final readonly class PlanningMatrixXlsx
                 $entry->date->format('d/m/Y'),
                 $entry->period->getLabel(),
                 Str::limit($entry->description, 120),
-                $entry->village->name,
-                $entry->location_detail,
-                $entry->building->name ?? '',
+                $entry->location ?? '',
                 $hours,
                 $entry->is_eligible ? 'Oui' : 'Non',
                 ...$employees->map(fn (Employee $employee): int|string => in_array($employee->id, $assigned, true) ? 1 : '')->all(),
@@ -70,7 +68,7 @@ final readonly class PlanningMatrixXlsx
         }
 
         $writer->addRow(Row::fromValues([
-            'Total heures', '', '', '', '', '', '', '',
+            'Total heures', '', '', '', '', '',
             ...$employees->map(fn (Employee $employee): float => round($totals[$employee->id], 2))->all(),
         ]));
 

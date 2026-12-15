@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\PlanningEntries\Pages;
 
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
+use App\Services\Planning\PlanningLocationService;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Icons\Heroicon;
@@ -25,6 +26,11 @@ final class EditPlanningEntry extends EditRecord
 
     protected function afterSave(): void
     {
+        // Locations imported from the legacy application are only added once retyped.
+        if ($this->getRecord()->wasChanged('location')) {
+            app(PlanningLocationService::class)->remember($this->getRecord()->getAttribute('location'));
+        }
+
         $this->sendPlanningWarnings();
     }
 }

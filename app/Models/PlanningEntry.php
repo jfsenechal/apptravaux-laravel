@@ -49,22 +49,6 @@ final class PlanningEntry extends Model
     }
 
     /**
-     * @return BelongsTo<Village, $this>
-     */
-    public function village(): BelongsTo
-    {
-        return $this->belongsTo(Village::class);
-    }
-
-    /**
-     * @return BelongsTo<Building, $this>
-     */
-    public function building(): BelongsTo
-    {
-        return $this->belongsTo(Building::class);
-    }
-
-    /**
      * @return BelongsToMany<Employee, $this>
      */
     public function employees(): BelongsToMany

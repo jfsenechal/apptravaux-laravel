@@ -28,8 +28,6 @@ final class LegacyImportService
 {
     public const string LEGACY_CONNECTION = 'legacy';
 
-    public const string DEFAULT_VILLAGE = 'Marche-en-Famenne';
-
     public const string DEFAULT_STARTS_AT = '07:00:00';
 
     public const string DEFAULT_ENDS_AT = '16:00:00';
@@ -90,46 +88,6 @@ final class LegacyImportService
         $endsAt = sprintf('%02d:%02d:00', (int) $matches[3], (int) (($matches[4] ?? '') ?: 0));
 
         return $startsAt < $endsAt ? [$startsAt, $endsAt] : null;
-    }
-
-    /**
-     * Finds the village named in a free-text legacy location ("Marloie (dépôt)" → Marloie).
-     * The earliest mention wins; "Marche" alone means Marche-en-Famenne.
-     *
-     * @param  array<string, int>  $villages  village name => id
-     */
-    public static function guessVillage(string $location, array $villages): ?int
-    {
-        $haystack = Str::lower(Str::ascii($location));
-        $best = null;
-        $bestPosition = PHP_INT_MAX;
-
-        $candidates = $villages;
-        if (isset($villages[self::DEFAULT_VILLAGE])) {
-            $candidates['Marche'] = $villages[self::DEFAULT_VILLAGE];
-        }
-
-        foreach ($candidates as $name => $id) {
-            if (mb_strlen($name) <= 2) {
-                // Short names such as "On" are only trusted with their capital letter.
-                $found = preg_match('/(?<![\p{L}\p{N}])'.preg_quote($name, '/').'(?![\p{L}\p{N}])/u', $location, $matches, PREG_OFFSET_CAPTURE);
-            } else {
-                $needle = Str::lower(Str::ascii($name));
-                $found = preg_match('/(?<![a-z0-9])'.preg_quote($needle, '/').'(?![a-z0-9])/', $haystack, $matches, PREG_OFFSET_CAPTURE);
-            }
-
-            if ($found !== 1) {
-                continue;
-            }
-
-            $position = $matches[0][1];
-            if ($position < $bestPosition || ($position === $bestPosition && $best !== null && mb_strlen($name) > mb_strlen($best[0]))) {
-                $best = [$name, $id];
-                $bestPosition = $position;
-            }
-        }
-
-        return $best[1] ?? null;
     }
 
     /**
@@ -519,9 +477,6 @@ final class LegacyImportService
      */
     private function importPlanning(array $planningCategories): void
     {
-        $villages = DB::table('villages')->pluck('id', 'name')->map(fn (mixed $id): int => (int) $id)->all();
-        $defaultVillageId = $villages[self::DEFAULT_VILLAGE]
-            ?? throw new RuntimeException('Le village « '.self::DEFAULT_VILLAGE.' » est requis (lancez les seeders).');
         $timeRanges = $this->legacy()->table('horaire')->pluck('nom', 'id')
             ->map(fn (string $label): ?array => self::parseTimeRange($label));
 
@@ -533,7 +488,7 @@ final class LegacyImportService
          */
         $extraDays = [];
 
-        $this->legacy()->table('intervention_planning')->orderBy('id')->chunk(self::CHUNK, function (Collection $rows) use ($planningCategories, $villages, $defaultVillageId, $timeRanges, &$extraDays): void {
+        $this->legacy()->table('intervention_planning')->orderBy('id')->chunk(self::CHUNK, function (Collection $rows) use ($planningCategories, $timeRanges, &$extraDays): void {
             $employees = $this->legacy()->table('intervention_planning_employe')
                 ->whereIn('intervention_planning_id', $rows->pluck('id'))
                 ->get()
@@ -551,12 +506,6 @@ final class LegacyImportService
                 }
 
                 $location = mb_trim((string) $row->lieu);
-                $villageId = self::guessVillage($location, $villages);
-                if ($villageId === null) {
-                    $villageId = $defaultVillageId;
-                    $this->count('Tâches de planning au village par défaut');
-                }
-
                 $timeRange = $row->horaire_id === null ? null : $timeRanges->get($row->horaire_id);
                 if ($timeRange === null) {
                     $this->count('Tâches de planning à l\'horaire par défaut');
@@ -567,9 +516,7 @@ final class LegacyImportService
                     'team_id' => null,
                     'planning_category_id' => $planningCategories[$row->category_id],
                     'user_id' => $this->userId($row->user_add),
-                    'village_id' => $villageId,
-                    'building_id' => null,
-                    'location_detail' => Str::limit($location !== '' ? $location : self::DEFAULT_VILLAGE, 252),
+                    'location' => $location !== '' ? Str::limit($location, 252) : null,
                     'description' => $row->description,
                     'date' => $entryDates[0],
                     'period' => DayPeriod::fromTimeRange($timeRange[0] ?? self::DEFAULT_STARTS_AT, $timeRange[1] ?? self::DEFAULT_ENDS_AT)->value,

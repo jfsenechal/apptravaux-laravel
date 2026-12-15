@@ -6,6 +6,7 @@ namespace App\Filament\Resources\PlanningEntries\Pages;
 
 use App\Filament\Concerns\HasAddFormAction;
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
+use App\Services\Planning\PlanningLocationService;
 use Carbon\CarbonImmutable;
 use Filament\Resources\Pages\CreateRecord;
 use Livewire\Attributes\Url;
@@ -43,6 +44,8 @@ final class CreatePlanningEntry extends CreateRecord
 
     protected function afterCreate(): void
     {
+        app(PlanningLocationService::class)->remember($this->getRecord()->getAttribute('location'));
+
         $this->sendPlanningWarnings();
     }
 }

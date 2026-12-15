@@ -25,13 +25,12 @@ final class PlanningEntryInfolist
                     ->columnSpan(2)
                     ->schema([
                         Section::make('Lieu')
-                            ->columns(2)
                             ->schema([
-                                TextEntry::make('village.name')->label('Village'),
-                                TextEntry::make('building.name')->label('Bâtiment')->placeholder('—'),
-                                TextEntry::make('location_detail')
-                                    ->label('Rue / lieu précis')
-                                    ->columnSpanFull(),
+                                TextEntry::make('location')
+                                    ->hiddenLabel()
+                                    ->badge()
+                                    ->color('gray')
+                                    ->placeholder('—'),
                             ]),
                         Section::make('Équipe et ouvriers')
                             ->schema([

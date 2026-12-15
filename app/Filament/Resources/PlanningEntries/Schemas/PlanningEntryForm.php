@@ -10,14 +10,14 @@ use App\Filament\Resources\PlanningEntries\Pages\CreatePlanningEntry;
 use App\Models\Employee;
 use App\Models\PlanningEntry;
 use App\Models\Team;
-use App\Rules\SpecificLocation;
 use App\Services\Planning\PlanningConflictService;
+use App\Services\Planning\PlanningLocationService;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -25,6 +25,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Livewire\Component;
 
@@ -64,24 +65,20 @@ final class PlanningEntryForm
                             ->columnSpanFull(),
                     ]),
                 Section::make('Lieu')
-                    ->columns(2)
                     ->schema([
-                        Select::make('village_id')
-                            ->label('Village')
-                            ->relationship('village', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
-                            ->searchable()
-                            ->preload(),
-                        Select::make('building_id')
-                            ->label('Bâtiment')
-                            ->relationship('building', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
-                            ->searchable()
-                            ->preload(),
-                        TextInput::make('location_detail')
-                            ->label('Rue / lieu précis')
-                            ->maxLength(255)
-                            ->rules([new SpecificLocation])
-                            ->dehydrateStateUsing(fn (?string $state): string => SpecificLocation::normalize($state))
-                            ->columnSpanFull(),
+                        TagsInput::make('location')
+                            ->label('Lieu')
+                            ->hiddenLabel()
+                            ->placeholder('Village, bâtiment, rue ou autre lieu')
+                            ->helperText('Un seul lieu. S’il n’est pas proposé, tapez-le puis Entrée : il sera ajouté à la liste des lieux.')
+                            ->suggestions(fn (): array => app(PlanningLocationService::class)->suggestions())
+                            // Once the location is chosen, it must be removed before typing another one.
+                            ->extraInputAttributes(['x-show' => '! state?.length'])
+                            ->rule('max:1')
+                            ->validationMessages(['max' => 'Indiquez un seul lieu.'])
+                            ->nestedRecursiveRule('max:255')
+                            ->afterStateHydrated(fn (TagsInput $component, mixed $state): TagsInput => $component->state(array_values(array_filter((array) $state, filled(...)))))
+                            ->dehydrateStateUsing(fn (?array $state): ?string => app(PlanningLocationService::class)->canonicalize(Arr::first($state ?? []))),
                     ]),
                 Section::make('Date et ouvriers')
                     ->description('L’horaire précis sera indiqué par le retour des ouvriers.')

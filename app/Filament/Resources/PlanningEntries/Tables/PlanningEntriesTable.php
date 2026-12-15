@@ -7,6 +7,7 @@ namespace App\Filament\Resources\PlanningEntries\Tables;
 use App\Filament\Resources\PlanningEntries\Actions\PlanningFeedbackAction;
 use App\Models\Employee;
 use App\Models\PlanningEntry;
+use App\Models\Village;
 use Carbon\CarbonImmutable;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -21,6 +22,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 final class PlanningEntriesTable
 {
@@ -53,14 +55,12 @@ final class PlanningEntriesTable
                     ->limit(60)
                     ->searchable()
                     ->toggleable(),
-                TextColumn::make('village.name')
-                    ->label('Village')
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('location_detail')
+                TextColumn::make('location')
                     ->label('Lieu')
+                    ->badge()
+                    ->color('gray')
+                    ->placeholder('—')
                     ->searchable()
-                    ->description(fn (PlanningEntry $record): ?string => $record->building?->name)
                     ->toggleable(),
                 TextColumn::make('employees.last_name')
                     ->label('Ouvriers')
@@ -124,7 +124,11 @@ final class PlanningEntriesTable
                     ->preload(),
                 SelectFilter::make('village')
                     ->label('Village')
-                    ->relationship('village', 'name'),
+                    ->options(fn (): array => Village::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        Village::query()->find($data['value'] ?? null),
+                        fn (Builder $query, Village $village): Builder => $query->whereIn('location', self::locationsNaming($village)),
+                    )),
                 TernaryFilter::make('is_eligible')
                     ->label('Éligible'),
                 TernaryFilter::make('feedback')
@@ -150,5 +154,20 @@ final class PlanningEntriesTable
                         ->authorizeIndividualRecords('delete'),
                 ]),
             ]);
+    }
+
+    /**
+     * Locations are free text: the village is searched as a whole word, so "On" skips "Station".
+     *
+     * @return Collection<int, string>
+     */
+    private static function locationsNaming(Village $village): Collection
+    {
+        return PlanningEntry::query()
+            ->whereNotNull('location')
+            ->distinct()
+            ->pluck('location')
+            ->filter(fn (string $location): bool => $village->isMentionedIn($location))
+            ->values();
     }
 }

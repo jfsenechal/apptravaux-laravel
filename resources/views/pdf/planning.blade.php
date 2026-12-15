@@ -39,13 +39,7 @@
                         <td class="nowrap">{{ $entry->date->format('d/m/Y') }}</td>
                         <td class="nowrap">{{ $entry->period->getLabel() }}</td>
                         <td class="nowrap">{{ $entry->hasFeedback() ? \App\Models\PlanningEntry::formatMinutes($entry->duration_minutes) : '—' }}</td>
-                        <td>
-                            <strong>{{ $entry->village->name }}</strong><br>
-                            {{ $entry->location_detail }}
-                            @if ($entry->building)
-                                <br><span class="muted">{{ $entry->building->name }}</span>
-                            @endif
-                        </td>
+                        <td>{{ $entry->location ?? '—' }}</td>
                         <td>{{ $entry->is_eligible ? 'Oui' : 'Non' }}</td>
                         <td>
                             @foreach ($entry->employees as $employee)

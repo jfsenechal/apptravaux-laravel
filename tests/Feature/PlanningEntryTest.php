@@ -9,9 +9,12 @@ use App\Filament\Resources\PlanningEntries\Pages\ListPlanningEntries;
 use App\Filament\Resources\PlanningEntries\Pages\ViewPlanningEntry;
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use App\Models\Absence;
+use App\Models\Building;
 use App\Models\Employee;
+use App\Models\Place;
 use App\Models\PlanningCategory;
 use App\Models\PlanningEntry;
+use App\Models\Street;
 use App\Models\Team;
 use App\Models\User;
 use App\Models\Village;
@@ -29,7 +32,6 @@ beforeEach(function () {
     $this->e2 = Employee::factory()->create(['last_name' => 'Martin', 'first_name' => 'Bruno']);
     $this->e3 = Employee::factory()->create(['last_name' => 'Zeller', 'first_name' => 'Chris']);
     $this->team->employees()->attach([$this->e1->id, $this->e2->id]);
-    $this->village = Village::factory()->create(['name' => 'Aye']);
     $this->category = PlanningCategory::factory()->create(['name' => 'Ouvriers']);
 
     $this->planner = User::factory()->planning()->create();
@@ -62,8 +64,7 @@ function planningFormData(array $overrides = []): array
         'planning_category_id' => $test->category->id,
         'is_eligible' => true,
         'description' => 'Tonte du terrain de football',
-        'village_id' => $test->village->id,
-        'location_detail' => 'Rue du Parc 12',
+        'location' => ['Rue du Parc 12'],
         'date' => '2026-04-15',
         'period' => DayPeriod::Morning->value,
         'employees' => [$test->e1->id],
@@ -202,25 +203,118 @@ describe('eligibility', function () {
     });
 });
 
-it('rejects generic locations', function (string $location) {
-    createPlanning(['location_detail' => $location])->assertHasFormErrors(['location_detail']);
-})->with([
-    'Marche',
-    ' marche-en-famenne ',
-    'Villages',
-    'Commune de Marche ( R-L_G-H )',
-    'ensemble de la commune',
-    'Divers',
-]);
+describe('location', function () {
+    beforeEach(function () {
+        Street::factory()->create(['name' => 'Rue du Parc', 'village' => 'Aye']);
+    });
 
-it('accepts precise locations', function (string $location) {
-    createPlanning(['location_detail' => $location])->assertHasNoFormErrors();
-})->with(['Rue du Parc 12', 'Église de Marloie']);
+    it('accepts generic locations, even for an eligible entry', function () {
+        createPlanning(['is_eligible' => true, 'location' => ['Ensemble de la commune']])->assertHasNoFormErrors();
 
-it('normalizes the location whitespace', function () {
-    createPlanning(['location_detail' => '  Rue   du  Parc  '])->assertHasNoFormErrors();
+        expect(PlanningEntry::query()->sole()->location)->toBe('Ensemble de la commune');
+    });
 
-    expect(PlanningEntry::query()->sole()->location_detail)->toBe('Rue du Parc');
+    it('keeps the house number of a known street without adding a place', function (string $location) {
+        createPlanning(['location' => [$location]])->assertHasNoFormErrors();
+
+        expect(PlanningEntry::query()->sole()->location)->toBe($location);
+        assertDatabaseCount('places', 0);
+    })->with(['Rue du Parc 12', 'rue du parc, n°12 A', 'Rue du Parc 12-14', 'Rue du Parc (Aye) 12', 'Rue du Parc 12 (Aye)']);
+
+    it('adds numbered locations that are not a known street', function () {
+        createPlanning(['location' => ['Atelier 2']])->assertHasNoFormErrors();
+
+        expect(Place::query()->pluck('name')->all())->toBe(['Atelier 2']);
+    });
+
+    it('accepts only one location', function () {
+        createPlanning(['location' => ['Aye', 'Marloie']])->assertHasFormErrors(['location' => 'max']);
+    });
+
+    it('is optional', function () {
+        createPlanning(['location' => []])->assertHasNoFormErrors();
+
+        expect(PlanningEntry::query()->sole()->location)->toBeNull();
+        assertDatabaseCount('places', 0);
+    });
+
+    it('adds an unknown location to the places once', function () {
+        createPlanning(['location' => ['  Vieille   cense ']])->assertHasNoFormErrors();
+        createPlanning(['location' => ['vieille cense'], 'date' => '2026-04-16'])->assertHasNoFormErrors();
+
+        expect(PlanningEntry::query()->pluck('location')->all())->toBe(['Vieille cense', 'Vieille cense'])
+            ->and(Place::query()->pluck('name')->all())->toBe(['Vieille cense']);
+    });
+
+    it('uses the known spelling of a village, building or street without adding a place', function (string $typed, string $stored) {
+        Village::factory()->create(['name' => 'Grimbiémont']);
+        Building::factory()->create(['name' => 'Crèche de Aye']);
+
+        createPlanning(['location' => [$typed]])->assertHasNoFormErrors();
+
+        expect(PlanningEntry::query()->sole()->location)->toBe($stored);
+        assertDatabaseCount('places', 0);
+    })->with([
+        'village' => ['grimbiemont', 'Grimbiémont'],
+        'building' => ['creche de aye', 'Crèche de Aye'],
+        'street' => ['rue du parc (aye)', 'Rue du Parc (Aye)'],
+        'street without its village' => ['rue du parc', 'Rue du Parc (Aye)'],
+    ]);
+
+    it('does not choose the village of a street crossing two villages', function () {
+        Street::factory()->count(2)->sequence(['village' => 'Marloie'], ['village' => 'Waha'])->create(['name' => 'Rue de la Station']);
+
+        createPlanning(['location' => ['rue de la station']])->assertHasNoFormErrors();
+
+        expect(PlanningEntry::query()->sole()->location)->toBe('Rue de la Station');
+        assertDatabaseCount('places', 0);
+    });
+
+    it('suggests villages, buildings, places and streets', function () {
+        Village::factory()->create(['name' => 'Marloie']);
+        Building::factory()->create(['name' => 'Ecole de On']);
+        Place::factory()->create(['name' => 'Dépôt']);
+
+        livewire(CreatePlanningEntry::class)->assertSeeHtml([
+            '<option value="Marloie" />',
+            '<option value="Ecole de On" />',
+            '<option value="Dépôt" />',
+            '<option value="Rue du Parc (Aye)" />',
+        ]);
+    });
+
+    it('adds a place on edit only when the location changes', function () {
+        $entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning, ['location' => 'Marloie ( dépôt)', 'is_eligible' => false]);
+
+        livewire(EditPlanningEntry::class, ['record' => $entry->id])
+            ->assertSchemaStateSet(['location' => ['Marloie ( dépôt)']])
+            ->fillForm(['description' => 'Rangement du dépôt'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        expect($entry->refresh()->location)->toBe('Marloie ( dépôt)');
+        assertDatabaseCount('places', 0);
+
+        livewire(EditPlanningEntry::class, ['record' => $entry->id])
+            ->fillForm(['location' => ['Dépôt']])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        expect($entry->refresh()->location)->toBe('Dépôt')
+            ->and(Place::query()->pluck('name')->all())->toBe(['Dépôt']);
+    });
+
+    it('filters the list by a village named anywhere in the location', function () {
+        $village = Village::factory()->create(['name' => 'On']);
+        $named = existingEntry(now()->toDateString(), [], DayPeriod::Morning, ['location' => 'Humain - On - Hargimont']);
+        $other = existingEntry(now()->toDateString(), [], DayPeriod::Morning, ['location' => 'Rue de la Station']);
+
+        livewire(ListPlanningEntries::class)
+            ->loadTable()
+            ->filterTable('village', $village->id)
+            ->assertCanSeeTableRecords([$named])
+            ->assertCanNotSeeTableRecords([$other]);
+    });
 });
 
 it('requires a date and a period', function () {
@@ -358,15 +452,14 @@ it('shows the description under the title with the location, team, workers and p
     $entry = existingEntry('2026-04-15', [$this->e1, $this->e2], DayPeriod::Afternoon, [
         'team_id' => $this->team->id,
         'planning_category_id' => $this->category->id,
-        'village_id' => $this->village->id,
-        'location_detail' => 'Rue du Parc 12',
+        'location' => 'Rue du Parc 12',
         'description' => 'Tonte du terrain de football',
     ]);
 
     $this->get(PlanningEntryResource::getUrl('view', ['record' => $entry]))
         ->assertOk()
         ->assertSeeInOrder(["Tâche {$entry->id} — mercredi 15 avril 2026", 'Tonte du terrain de football'])
-        ->assertSeeInOrder(['Lieu', 'Aye', 'Rue du Parc 12'])
+        ->assertSeeInOrder(['Lieu', 'Rue du Parc 12'])
         ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces verts', 'Dupont Alain', 'Martin Bruno'])
         ->assertSeeInOrder(['Planification', 'Après-midi', 'Ouvriers', 'Encodé par']);
 });

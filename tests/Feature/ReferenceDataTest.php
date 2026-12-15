@@ -12,6 +12,7 @@ use App\Filament\Resources\Employees\Pages\ViewEmployee;
 use App\Filament\Resources\Employees\RelationManagers\AbsencesRelationManager;
 use App\Filament\Resources\Interventions\InterventionResource;
 use App\Filament\Resources\Interventions\Pages\CreateIntervention;
+use App\Filament\Resources\Places\PlaceResource;
 use App\Filament\Resources\PlanningCategories\Pages\ManagePlanningCategories;
 use App\Filament\Resources\PlanningCategories\PlanningCategoryResource;
 use App\Filament\Resources\PlanningEntries\Pages\CreatePlanningEntry;
@@ -46,6 +47,7 @@ it('forbids reference data and users to non-admins', function (string $url) {
 })->with([
     'planning categories' => fn () => PlanningCategoryResource::getUrl('index'),
     'users' => fn () => UserResource::getUrl('index'),
+    'places' => fn () => PlaceResource::getUrl('index'),
 ]);
 
 it('lets planning users browse teams and villages without managing them', function (string $page, string $resource) {
@@ -203,6 +205,7 @@ it('renders every resource page for an admin', function (string $url) {
     'services' => fn () => ServiceResource::getUrl('index'),
     'buildings' => fn () => BuildingResource::getUrl('index'),
     'villages' => fn () => VillageResource::getUrl('index'),
+    'places' => fn () => PlaceResource::getUrl('index'),
     'teams' => fn () => TeamResource::getUrl('index'),
     'dashboard' => fn () => route('filament.admin.pages.dashboard'),
 ]);

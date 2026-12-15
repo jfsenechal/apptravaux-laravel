@@ -12,7 +12,6 @@ use App\Models\PlanningCategory;
 use App\Models\PlanningEntry;
 use App\Models\Team;
 use App\Models\User;
-use App\Models\Village;
 use App\Services\LegacyImportService;
 use Database\Seeders\TeamSeeder;
 use Database\Seeders\VillageSeeder;
@@ -286,11 +285,10 @@ it('skips documents when no files folder is given', function () {
 it('imports employees, absences and planning entries', function () {
     artisan('app:import-legacy')->assertSuccessful();
 
-    $entry = PlanningEntry::query()->with(['employees', 'category', 'village'])->findOrFail(2);
+    $entry = PlanningEntry::query()->with(['employees', 'category'])->findOrFail(2);
     expect($entry->category->name)->toBe('Voirie')
         ->and($entry->team_id)->toBeNull()
-        ->and($entry->village->name)->toBe('Marloie')
-        ->and($entry->location_detail)->toBe('Place de la Fraternité à Marloie')
+        ->and($entry->location)->toBe('Place de la Fraternité à Marloie')
         ->and($entry->period)->toBe(DayPeriod::Morning)
         ->and($entry->is_eligible)->toBeFalse()
         ->and($entry->date->toDateString())->toBe('2023-03-29')
@@ -300,9 +298,8 @@ it('imports employees, absences and planning entries', function () {
 
     expect(Team::query()->count())->toBe(11);
 
-    $generic = PlanningEntry::query()->with('village')->findOrFail(3);
-    expect($generic->village->name)->toBe(LegacyImportService::DEFAULT_VILLAGE)
-        ->and($generic->period)->toBe(DayPeriod::FullDay);
+    $generic = PlanningEntry::query()->findOrFail(3);
+    expect($generic->period)->toBe(DayPeriod::FullDay);
 
     $secondDay = PlanningEntry::query()->with('employees')->where('description', 'Taille des arbustes')->whereKeyNot(2)->sole();
     expect($secondDay->id)->not->toBe(2)
@@ -362,22 +359,6 @@ it('refuses to run twice unless purged', function () {
     expect(Intervention::query()->count())->toBe(2)
         ->and(User::query()->where('username', 'vroquet')->count())->toBe(1);
 });
-
-it('guesses the village named in a free-text location', function (string $location, ?string $expected) {
-    $villages = Village::query()->pluck('id', 'name')->all();
-
-    $id = LegacyImportService::guessVillage($location, $villages);
-
-    expect($id === null ? null : array_search($id, $villages, true))->toBe($expected);
-})->with([
-    ['Marloie ( dépôt)', 'Marloie'],
-    ['Aye - Hargimont', 'Aye'],
-    ['Marche et villages', 'Marche-en-Famenne'],
-    ['Grimbiemont, rue du Moulin', 'Grimbiémont'],
-    ['On', 'On'],
-    ['on verra sur place', null],
-    ['ensemble de la commune', null],
-]);
 
 it('parses legacy time slot labels', function (?string $label, ?array $expected) {
     expect(LegacyImportService::parseTimeRange($label))->toBe($expected);

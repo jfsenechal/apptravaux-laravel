@@ -9,7 +9,6 @@ use App\Models\PlanningCategory;
 use App\Models\PlanningEntry;
 use App\Models\Team;
 use App\Models\User;
-use App\Models\Village;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -26,8 +25,7 @@ final class PlanningEntryFactory extends Factory
             'team_id' => Team::factory(),
             'planning_category_id' => PlanningCategory::factory(),
             'user_id' => User::factory(),
-            'village_id' => Village::factory(),
-            'location_detail' => 'Rue du Parc 12',
+            'location' => 'Rue du Parc 12',
             'description' => 'Taille des haies',
             'date' => now()->toDateString(),
             'period' => DayPeriod::Morning,

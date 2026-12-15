@@ -30,8 +30,6 @@ final class PlanningExportService
             ->with([
                 'employees' => fn ($query) => $query->orderBy('last_name')->orderBy('first_name'),
                 'employees.absences',
-                'village',
-                'building',
             ])
             ->get()
             ->sortBy([

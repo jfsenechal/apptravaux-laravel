@@ -21,12 +21,4 @@ final class Building extends Model
     {
         return $this->hasMany(Intervention::class);
     }
-
-    /**
-     * @return HasMany<PlanningEntry, $this>
-     */
-    public function planningEntries(): HasMany
-    {
-        return $this->hasMany(PlanningEntry::class);
-    }
 }

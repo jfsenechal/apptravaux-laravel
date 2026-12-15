@@ -196,12 +196,13 @@ describe('planning exports', function () {
         $e2Column = array_search('Martin Bruno', $header, true);
 
         expect($titleRow[0])->toBe('Planning Espaces verts — 04/2026')
-            ->and($e1Column)->toBe(8)
-            ->and($e2Column)->toBe(9)
+            ->and($e1Column)->toBe(6)
+            ->and($e2Column)->toBe(7)
             ->and($dataRows)->toHaveCount(2)
             ->and($dataRows[0][0])->toBe('14/04/2026')
             ->and($dataRows[0][1])->toBe('Toute la journée')
             ->and($dataRows[0][2])->toBe('Tonte du stade')
+            ->and($dataRows[0][3])->toBe('Rue du Parc 12')
             ->and($dataRows[0][$e1Column])->toEqual(1)
             ->and($dataRows[0][$e2Column])->toBe('')
             ->and($dataRows[1][2])->toBe('Taille des haies')

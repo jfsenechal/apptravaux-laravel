@@ -6,8 +6,10 @@ namespace App\Services\Planning;
 
 use App\Models\Building;
 use App\Models\Place;
+use App\Models\PlanningEntry;
 use App\Models\Street;
 use App\Models\Village;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -32,29 +34,41 @@ final readonly class PlanningLocationService
     }
 
     /**
-     * Uses the known spelling of a location, whatever the case, accents and spaces typed.
+     * Joins the typed locations, with their known spelling whatever the case, accents and spaces.
+     *
+     * @param  array<array-key, string|null>  $locations
      */
-    public function canonicalize(?string $location): ?string
+    public function canonicalize(array $locations): ?string
     {
-        $location = Str::squish((string) $location);
+        $location = $this->split(implode(PlanningEntry::LOCATION_SEPARATOR, $locations))
+            ->map(fn (string $location): string => $this->findKnown($location) ?? $location)
+            ->unique(fn (string $location): string => $this->key($location))
+            ->implode(PlanningEntry::LOCATION_SEPARATOR);
 
-        if ($location === '') {
-            return null;
-        }
-
-        return $this->findKnown($location) ?? $location;
+        return $location === '' ? null : $location;
     }
 
     /**
-     * Adds an unknown location to the places, except the house numbers of known streets.
+     * Adds the unknown locations to the places, except the house numbers of known streets and
+     * the locations the entry already had.
      */
-    public function remember(?string $location): void
+    public function remember(?string $locations, ?string $previousLocations = null): void
     {
-        if (blank($location) || $this->findKnown($location) !== null || $this->isNumberedStreet($location)) {
-            return;
-        }
+        $this->split($locations)
+            ->diff($this->split($previousLocations))
+            ->reject(fn (string $location): bool => $this->findKnown($location) !== null || $this->isNumberedStreet($location))
+            ->each(fn (string $location): Place => Place::query()->createOrFirst(['name' => $location]));
+    }
 
-        Place::query()->createOrFirst(['name' => $location]);
+    /**
+     * @return Collection<int, non-empty-string>
+     */
+    private function split(?string $locations): Collection
+    {
+        return collect(explode(mb_trim(PlanningEntry::LOCATION_SEPARATOR), (string) $locations))
+            ->map(fn (string $location): string => Str::squish($location))
+            ->reject(fn (string $location): bool => $location === '')
+            ->values();
     }
 
     private function findKnown(string $location): ?string

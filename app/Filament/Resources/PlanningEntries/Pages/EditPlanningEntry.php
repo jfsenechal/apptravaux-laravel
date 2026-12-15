@@ -26,9 +26,12 @@ final class EditPlanningEntry extends EditRecord
 
     protected function afterSave(): void
     {
-        // Locations imported from the legacy application are only added once retyped.
+        // Only the added locations: those imported from the legacy application are not worth suggesting.
         if ($this->getRecord()->wasChanged('location')) {
-            app(PlanningLocationService::class)->remember($this->getRecord()->getAttribute('location'));
+            app(PlanningLocationService::class)->remember(
+                $this->getRecord()->getAttribute('location'),
+                $this->getRecord()->getPrevious()['location'] ?? null,
+            );
         }
 
         $this->sendPlanningWarnings();

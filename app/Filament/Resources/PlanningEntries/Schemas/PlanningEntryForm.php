@@ -25,7 +25,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Livewire\Component;
 
@@ -64,21 +63,18 @@ final class PlanningEntryForm
                             ->rows(3)
                             ->columnSpanFull(),
                     ]),
-                Section::make('Lieu')
+                Section::make('Lieux')
                     ->schema([
                         TagsInput::make('location')
-                            ->label('Lieu')
+                            ->label('Lieux')
                             ->hiddenLabel()
                             ->placeholder('Village, bâtiment, rue ou autre lieu')
-                            ->helperText('Un seul lieu. S’il n’est pas proposé, tapez-le puis Entrée : il sera ajouté à la liste des lieux.')
+                            ->helperText('Un ou plusieurs lieux. Si un lieu n’est pas proposé, tapez-le puis Entrée : il sera ajouté à la liste des lieux.')
                             ->suggestions(fn (): array => app(PlanningLocationService::class)->suggestions())
-                            // Once the location is chosen, it must be removed before typing another one.
-                            ->extraInputAttributes(['x-show' => '! state?.length'])
-                            ->rule('max:1')
-                            ->validationMessages(['max' => 'Indiquez un seul lieu.'])
+                            ->splitKeys([';'])
                             ->nestedRecursiveRule('max:255')
-                            ->afterStateHydrated(fn (TagsInput $component, mixed $state): TagsInput => $component->state(array_values(array_filter((array) $state, filled(...)))))
-                            ->dehydrateStateUsing(fn (?array $state): ?string => app(PlanningLocationService::class)->canonicalize(Arr::first($state ?? []))),
+                            ->separator(PlanningEntry::LOCATION_SEPARATOR)
+                            ->dehydrateStateUsing(fn (?array $state): ?string => app(PlanningLocationService::class)->canonicalize($state ?? [])),
                     ]),
                 Section::make('Date et ouvriers')
                     ->description('L’horaire précis sera indiqué par le retour des ouvriers.')

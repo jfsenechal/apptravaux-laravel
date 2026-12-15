@@ -19,6 +19,9 @@ final class PlanningEntry extends Model
     /** @use HasFactory<PlanningEntryFactory> */
     use HasFactory;
 
+    /** Separates the places within the free-text location. */
+    public const string LOCATION_SEPARATOR = ' ; ';
+
     public static function formatMinutes(int $minutes): string
     {
         return sprintf('%dh%02d', intdiv($minutes, 60), $minutes % 60);

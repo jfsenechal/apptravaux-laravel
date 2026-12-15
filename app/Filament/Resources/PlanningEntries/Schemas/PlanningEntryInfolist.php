@@ -24,10 +24,11 @@ final class PlanningEntryInfolist
                 Group::make()
                     ->columnSpan(2)
                     ->schema([
-                        Section::make('Lieu')
+                        Section::make('Lieux')
                             ->schema([
                                 TextEntry::make('location')
                                     ->hiddenLabel()
+                                    ->separator(PlanningEntry::LOCATION_SEPARATOR)
                                     ->badge()
                                     ->color('gray')
                                     ->placeholder('—'),

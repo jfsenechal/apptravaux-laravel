@@ -42,7 +42,7 @@ final readonly class PlanningMatrixXlsx
         $writer->addRow(Row::fromValues([$title]));
         $writer->addRow(Row::fromValues([]));
         $writer->addRow(Row::fromValues([
-            'Date', 'Période', 'Description', 'Lieu', 'Durée (h)', 'Éligible',
+            'Date', 'Période', 'Description', 'Lieux', 'Durée (h)', 'Éligible',
             ...$employees->map(fn (Employee $employee): string => $employee->full_name)->all(),
         ]));
 

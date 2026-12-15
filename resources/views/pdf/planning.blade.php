@@ -27,7 +27,7 @@
                     <th>Date</th>
                     <th>Période</th>
                     <th>Durée</th>
-                    <th>Lieu</th>
+                    <th>Lieux</th>
                     <th>Éligible</th>
                     <th>Ouvriers</th>
                     <th>Description</th>

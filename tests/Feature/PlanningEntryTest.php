@@ -227,8 +227,17 @@ describe('location', function () {
         expect(Place::query()->pluck('name')->all())->toBe(['Atelier 2']);
     });
 
-    it('accepts only one location', function () {
-        createPlanning(['location' => ['Aye', 'Marloie']])->assertHasFormErrors(['location' => 'max']);
+    it('stores several locations once each and adds the unknown ones to the places', function () {
+        Village::factory()->create(['name' => 'Marloie']);
+
+        createPlanning(['location' => ['marloie', 'Dépôt', 'Vieille cense; depot', 'Rue du Parc 12']])->assertHasNoFormErrors();
+
+        $entry = PlanningEntry::query()->sole();
+        expect($entry->location)->toBe('Marloie ; Dépôt ; Vieille cense ; Rue du Parc 12')
+            ->and(Place::query()->pluck('name')->all())->toBe(['Dépôt', 'Vieille cense']);
+
+        livewire(EditPlanningEntry::class, ['record' => $entry->id])
+            ->assertSchemaStateSet(['location' => ['Marloie', 'Dépôt', 'Vieille cense', 'Rue du Parc 12']]);
     });
 
     it('is optional', function () {
@@ -283,7 +292,7 @@ describe('location', function () {
         ]);
     });
 
-    it('adds a place on edit only when the location changes', function () {
+    it('adds only the new locations to the places on edit', function () {
         $entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning, ['location' => 'Marloie ( dépôt)', 'is_eligible' => false]);
 
         livewire(EditPlanningEntry::class, ['record' => $entry->id])
@@ -296,11 +305,11 @@ describe('location', function () {
         assertDatabaseCount('places', 0);
 
         livewire(EditPlanningEntry::class, ['record' => $entry->id])
-            ->fillForm(['location' => ['Dépôt']])
+            ->fillForm(['location' => ['Marloie ( dépôt)', 'Dépôt']])
             ->call('save')
             ->assertHasNoFormErrors();
 
-        expect($entry->refresh()->location)->toBe('Dépôt')
+        expect($entry->refresh()->location)->toBe('Marloie ( dépôt) ; Dépôt')
             ->and(Place::query()->pluck('name')->all())->toBe(['Dépôt']);
     });
 
@@ -459,7 +468,7 @@ it('shows the description under the title with the location, team, workers and p
     $this->get(PlanningEntryResource::getUrl('view', ['record' => $entry]))
         ->assertOk()
         ->assertSeeInOrder(["Tâche {$entry->id} — mercredi 15 avril 2026", 'Tonte du terrain de football'])
-        ->assertSeeInOrder(['Lieu', 'Rue du Parc 12'])
+        ->assertSeeInOrder(['Lieux', 'Rue du Parc 12'])
         ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces verts', 'Dupont Alain', 'Martin Bruno'])
         ->assertSeeInOrder(['Planification', 'Après-midi', 'Ouvriers', 'Encodé par']);
 });

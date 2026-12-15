@@ -56,7 +56,8 @@ final class PlanningEntriesTable
                     ->searchable()
                     ->toggleable(),
                 TextColumn::make('location')
-                    ->label('Lieu')
+                    ->label('Lieux')
+                    ->separator(PlanningEntry::LOCATION_SEPARATOR)
                     ->badge()
                     ->color('gray')
                     ->placeholder('—')

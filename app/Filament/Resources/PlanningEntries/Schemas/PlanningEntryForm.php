@@ -6,6 +6,7 @@ namespace App\Filament\Resources\PlanningEntries\Schemas;
 
 use App\Enums\DayPeriod;
 use App\Filament\Pages\PlanningEligibility;
+use App\Filament\Resources\PlanningEntries\Pages\CreatePlanningEntry;
 use App\Models\Employee;
 use App\Models\PlanningEntry;
 use App\Models\Team;
@@ -24,6 +25,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Component;
 
 final class PlanningEntryForm
 {
@@ -86,6 +88,7 @@ final class PlanningEntryForm
                     ->schema([
                         DatePicker::make('date')
                             ->label('Date')
+                            ->default(fn (Component $livewire): ?string => $livewire instanceof CreatePlanningEntry ? $livewire->preselectedDate() : null)
                             ->required()
                             ->native(false)
                             ->displayFormat('d/m/Y'),

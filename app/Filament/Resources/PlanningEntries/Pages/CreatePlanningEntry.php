@@ -5,13 +5,26 @@ declare(strict_types=1);
 namespace App\Filament\Resources\PlanningEntries\Pages;
 
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
+use Carbon\CarbonImmutable;
 use Filament\Resources\Pages\CreateRecord;
+use Livewire\Attributes\Url;
 
 final class CreatePlanningEntry extends CreateRecord
 {
     use SendsPlanningWarnings;
 
+    /**
+     * Day (Y-m-d) preselected by the planning calendar.
+     */
+    #[Url]
+    public ?string $date = null;
+
     protected static string $resource = PlanningEntryResource::class;
+
+    public function preselectedDate(): ?string
+    {
+        return $this->date !== null && CarbonImmutable::hasFormat($this->date, 'Y-m-d') ? $this->date : null;
+    }
 
     /**
      * @param  array<string, mixed>  $data

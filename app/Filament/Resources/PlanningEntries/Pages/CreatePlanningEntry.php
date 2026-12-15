@@ -21,6 +21,8 @@ final class CreatePlanningEntry extends CreateRecord
     #[Url]
     public ?string $date = null;
 
+    protected static ?string $title = 'Ajouter une tâche planifiée';
+
     protected static string $resource = PlanningEntryResource::class;
 
     public function preselectedDate(): ?string

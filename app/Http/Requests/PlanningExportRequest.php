@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Models\PlanningCategory;
 use App\Models\Team;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -25,7 +26,8 @@ final class PlanningExportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'team_id' => ['required', 'integer', 'exists:teams,id'],
+            'category_id' => ['required', 'integer', 'exists:planning_categories,id'],
+            'team_id' => ['nullable', 'integer', 'exists:teams,id'],
             'mode' => ['required', 'in:day,month,year'],
             'date' => ['required_if:mode,day', 'nullable', 'date_format:Y-m-d'],
             'month' => ['required_if:mode,month', 'nullable', 'date_format:Y-m'],
@@ -33,9 +35,22 @@ final class PlanningExportRequest extends FormRequest
         ];
     }
 
-    public function team(): Team
+    public function category(): PlanningCategory
     {
-        return Team::query()->findOrFail($this->integer('team_id'));
+        return PlanningCategory::query()->findOrFail($this->integer('category_id'));
+    }
+
+    public function team(): ?Team
+    {
+        return $this->filled('team_id') ? Team::query()->findOrFail($this->integer('team_id')) : null;
+    }
+
+    /**
+     * What is exported: "Voirie", or "Voirie — Equipe Leroy - Rob" when limited to a team.
+     */
+    public function subject(): string
+    {
+        return collect([$this->category()->name, $this->team()?->name])->filter()->implode(' — ');
     }
 
     public function mode(): string

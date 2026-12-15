@@ -25,6 +25,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Livewire\Component;
 
 final class PlanningEntryForm
@@ -102,12 +103,13 @@ final class PlanningEntryForm
                         Select::make('team_id')
                             ->label('Équipe')
                             ->relationship('team', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
-                            ->required()
+                            ->helperText('Facultatif : choisir une équipe ajoute ses ouvriers, que vous pouvez ensuite modifier.')
                             ->live()
-                            ->afterStateUpdated(function (mixed $state, Set $set, string $operation): void {
+                            ->afterStateUpdated(function (mixed $state, mixed $old, Get $get, Set $set, string $operation): void {
                                 if ($operation === 'create' && filled($state)) {
                                     // ToggleButtons::boolean() keeps its state as 1/0.
                                     $set('is_eligible', (int) (bool) Team::query()->find($state)?->default_eligible);
+                                    $set('employees', self::switchTeamEmployees($get('employees'), $old, $state));
                                 }
                             }),
                         Select::make('employees')
@@ -136,14 +138,35 @@ final class PlanningEntryForm
      */
     public static function mergeTeamEmployees(mixed $current, mixed $teamId): array
     {
-        $teamEmployeeIds = Team::query()->find($teamId)?->employees()->pluck('employees.id') ?? collect();
-
         return collect((array) $current)
             ->map(fn (mixed $id): int => (int) $id)
-            ->merge($teamEmployeeIds)
+            ->merge(self::teamEmployeeIds($teamId))
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * Replaces the previous team's workers by the new team's, keeping those added by hand.
+     *
+     * @return list<int>
+     */
+    private static function switchTeamEmployees(mixed $current, mixed $previousTeamId, mixed $teamId): array
+    {
+        $addedByHand = collect((array) $current)
+            ->map(fn (mixed $id): int => (int) $id)
+            ->diff(self::teamEmployeeIds($previousTeamId))
+            ->all();
+
+        return self::mergeTeamEmployees($addedByHand, $teamId);
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    private static function teamEmployeeIds(mixed $teamId): Collection
+    {
+        return Team::query()->find($teamId)?->employees()->pluck('employees.id') ?? collect();
     }
 
     private static function overlapRule(Get $get, ?PlanningEntry $record): Closure

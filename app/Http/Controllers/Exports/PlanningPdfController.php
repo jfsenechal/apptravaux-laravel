@@ -17,17 +17,16 @@ final class PlanningPdfController extends Controller
     {
         abort_unless(in_array($request->mode(), ['day', 'month'], true), 422, 'Le PDF est disponible par jour ou par mois.');
 
-        $team = $request->team();
         [$from, $to] = $request->period();
 
         return Pdf::view('pdf.planning', [
-            'team' => $team,
+            'subject' => $request->subject(),
             'title' => $request->periodTitle(),
-            'entries' => $exports->entriesFor($team, $from, $to),
+            'entries' => $exports->entriesFor($request->category(), $request->team(), $from, $to),
         ])
             ->landscape()
             ->format('a4')
-            ->name(sprintf('planning-%s-%s.pdf', Str::slug($team->name), $request->periodLabel()))
+            ->name(sprintf('planning-%s-%s.pdf', Str::slug($request->subject()), $request->periodLabel()))
             ->download();
     }
 }

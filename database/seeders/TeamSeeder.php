@@ -68,19 +68,6 @@ final class TeamSeeder extends Seeder
 
     public function run(): void
     {
-        $names = [
-            'Equipe Cadre de vie / Parc et Jardin',
-            'Equipe Ouvriers',
-            'Equipe Bâtiment - Patrimoine',
-            'Equipe Voirie',
-            'Equipe Cimetières',
-            'Equipe Ateliers (dépôt)',
-        ];
-
-        foreach ($names as $name) {
-            Team::query()->updateOrCreate(['name' => $name]);
-        }
-
         foreach (self::CREWS as $name => $members) {
             $this->seedCrew($name, $members);
         }

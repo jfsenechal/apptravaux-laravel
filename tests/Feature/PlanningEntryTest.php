@@ -259,6 +259,34 @@ it('warns after save when an employee is absent', function () {
         );
 });
 
+it('fills the workers of the selected team and keeps those added by hand when it changes', function () {
+    $this->otherTeam->employees()->attach($this->e2);
+
+    livewire(CreatePlanningEntry::class)
+        ->fillForm(['team_id' => $this->team->id])
+        ->assertSchemaStateSet(['employees' => [$this->e1->id, $this->e2->id]])
+        ->fillForm(['employees' => [$this->e1->id, $this->e3->id]])
+        ->fillForm(['team_id' => $this->otherTeam->id])
+        ->assertSchemaStateSet(['employees' => [$this->e3->id, $this->e2->id]]);
+});
+
+it('does not change the workers when the team changes on edit', function () {
+    $entry = existingEntry('2026-04-15', [$this->e3], DayPeriod::Morning, ['team_id' => null]);
+
+    livewire(EditPlanningEntry::class, ['record' => $entry->id])
+        ->fillForm(['team_id' => $this->team->id])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($entry->employees()->pluck('employees.id')->all())->toBe([$this->e3->id]);
+});
+
+it('does not require a team', function () {
+    createPlanning(['team_id' => null])->assertHasNoFormErrors();
+
+    expect(PlanningEntry::query()->sole()->team_id)->toBeNull();
+});
+
 it('adds the whole team without dropping already selected employees', function () {
     livewire(CreatePlanningEntry::class)
         ->fillForm(['team_id' => $this->team->id, 'employees' => [$this->e3->id]])

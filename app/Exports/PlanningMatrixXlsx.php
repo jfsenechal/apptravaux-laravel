@@ -6,9 +6,6 @@ namespace App\Exports;
 
 use App\Models\Employee;
 use App\Models\PlanningEntry;
-use App\Models\Team;
-use App\Services\Planning\PlanningExportService;
-use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -21,15 +18,13 @@ use OpenSpout\Writer\XLSX\Writer;
  */
 final readonly class PlanningMatrixXlsx
 {
-    public function __construct(private PlanningExportService $entries) {}
-
     /**
      * Writes the spreadsheet to a temporary file and returns its path.
+     *
+     * @param  Collection<int, PlanningEntry>  $entries
      */
-    public function build(Team $team, CarbonInterface $from, CarbonInterface $to, string $title): string
+    public function build(Collection $entries, string $title): string
     {
-        $entries = $this->entries->entriesFor($team, $from, $to);
-
         /** @var Collection<int, Employee> $employees */
         $employees = $entries
             ->flatMap(fn (PlanningEntry $entry): Collection => $entry->employees)
@@ -44,7 +39,7 @@ final readonly class PlanningMatrixXlsx
         $writer = new Writer;
         $writer->openToFile($path);
 
-        $writer->addRow(Row::fromValues([sprintf('Planning %s — %s', $team->name, $title)]));
+        $writer->addRow(Row::fromValues([$title]));
         $writer->addRow(Row::fromValues([]));
         $writer->addRow(Row::fromValues([
             'Date', 'Période', 'Description', 'Village', 'Lieu', 'Bâtiment', 'Durée (h)', 'Éligible',

@@ -283,21 +283,22 @@ it('skips documents when no files folder is given', function () {
         ->and(Intervention::query()->count())->toBe(2);
 });
 
-it('imports employees, teams, absences and planning entries', function () {
+it('imports employees, absences and planning entries', function () {
     artisan('app:import-legacy')->assertSuccessful();
 
-    $entry = PlanningEntry::query()->with(['employees', 'team', 'village'])->findOrFail(2);
-    expect($entry->team->name)->toBe('Equipe Voirie')
+    $entry = PlanningEntry::query()->with(['employees', 'category', 'village'])->findOrFail(2);
+    expect($entry->category->name)->toBe('Voirie')
+        ->and($entry->team_id)->toBeNull()
         ->and($entry->village->name)->toBe('Marloie')
         ->and($entry->location_detail)->toBe('Place de la Fraternité à Marloie')
         ->and($entry->period)->toBe(DayPeriod::Morning)
-        ->and($entry->is_eligible)->toBe((bool) $entry->team->default_eligible)
+        ->and($entry->is_eligible)->toBeFalse()
         ->and($entry->date->toDateString())->toBe('2023-03-29')
         ->and($entry->employees->pluck('last_name')->all())->toBe(['ANTOINE'])
-        ->and($entry->employees->first()->teams->pluck('name')->sort()->values()->all())->toBe(['Equipe Antoine - Trembloy - Gillard - Wegnez', 'Equipe Voirie'])
+        ->and($entry->employees->first()->teams->pluck('name')->all())->toBe(['Equipe Antoine - Trembloy - Gillard - Wegnez'])
         ->and($entry->employees->first()->absences()->sole()->reason)->toBe('maladie');
 
-    expect(Team::query()->count())->toBe(17);
+    expect(Team::query()->count())->toBe(11);
 
     $generic = PlanningEntry::query()->with('village')->findOrFail(3);
     expect($generic->village->name)->toBe(LegacyImportService::DEFAULT_VILLAGE)
@@ -312,7 +313,7 @@ it('imports employees, teams, absences and planning entries', function () {
     expect(PlanningEntry::query()->where('description', 'Sans date')->exists())->toBeFalse();
 });
 
-it('links planning entries to the planning category of the same name', function () {
+it('links planning entries to the planning category of the same name and creates the missing ones', function () {
     $category = PlanningCategory::factory()->create(['name' => 'Cimetières']);
     DB::connection('legacy')->table('category_planning')->insert(['id' => 7, 'name' => 'Cimetières']);
     DB::connection('legacy')->table('intervention_planning')->where('id', 2)->update(['category_id' => 7]);
@@ -320,7 +321,7 @@ it('links planning entries to the planning category of the same name', function 
     artisan('app:import-legacy')->assertSuccessful();
 
     expect(PlanningEntry::query()->where('description', 'Taille des arbustes')->pluck('planning_category_id')->all())->toBe([$category->id, $category->id])
-        ->and(PlanningEntry::query()->findOrFail(3)->planning_category_id)->toBeNull();
+        ->and(PlanningEntry::query()->findOrFail(3)->category->name)->toBe('Voirie');
 });
 
 it('fills the fixed crews once their workers are imported, also after a purge', function () {

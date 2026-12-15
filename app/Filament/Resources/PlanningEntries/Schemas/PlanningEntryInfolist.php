@@ -38,7 +38,8 @@ final class PlanningEntryInfolist
                                 TextEntry::make('team.name')
                                     ->label('Équipe')
                                     ->badge()
-                                    ->color('gray'),
+                                    ->color('gray')
+                                    ->placeholder('—'),
                                 TextEntry::make('employees.full_name')
                                     ->label('Ouvriers')
                                     ->badge()

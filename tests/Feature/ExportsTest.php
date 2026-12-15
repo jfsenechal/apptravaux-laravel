@@ -8,6 +8,7 @@ use App\Filament\Exports\InterventionExporter;
 use App\Filament\Resources\Interventions\Pages\ListInterventions;
 use App\Models\Employee;
 use App\Models\Intervention;
+use App\Models\PlanningCategory;
 use App\Models\PlanningEntry;
 use App\Models\Team;
 use App\Models\User;
@@ -77,15 +78,17 @@ describe('intervention PDF', function () {
 
 describe('planning exports', function () {
     beforeEach(function () {
-        $this->team = Team::factory()->create(['name' => 'Espaces verts']);
-        $this->otherTeam = Team::factory()->create(['name' => 'Voirie']);
+        $this->category = PlanningCategory::factory()->create(['name' => 'Espaces verts']);
+        $this->otherCategory = PlanningCategory::factory()->create(['name' => 'Voirie']);
+        $this->crew = Team::factory()->create(['name' => 'Equipe Leroy - Rob']);
         $this->e1 = Employee::factory()->create(['last_name' => 'Dupont', 'first_name' => 'Alain']);
         $this->e2 = Employee::factory()->create(['last_name' => 'Martin', 'first_name' => 'Bruno']);
         $this->planner = User::factory()->planning()->create();
 
-        $entry = function (Team $team, string $date, array $employees, DayPeriod $period, ?int $durationMinutes, string $description): PlanningEntry {
+        $entry = function (PlanningCategory $category, ?Team $team, string $date, array $employees, DayPeriod $period, ?int $durationMinutes, string $description): PlanningEntry {
             $entry = PlanningEntry::factory()->create([
-                'team_id' => $team->id,
+                'planning_category_id' => $category->id,
+                'team_id' => $team?->id,
                 'date' => $date,
                 'period' => $period,
                 'duration_minutes' => $durationMinutes,
@@ -98,10 +101,10 @@ describe('planning exports', function () {
         };
 
         // E1: 9h expected for the full day without feedback + 3.5h reported = 12.5h.
-        $this->hedges = $entry($this->team, '2026-04-20', [$this->e1, $this->e2], DayPeriod::Afternoon, 210, 'Taille des haies');
-        $this->mowing = $entry($this->team, '2026-04-14', [$this->e1], DayPeriod::FullDay, null, 'Tonte du stade');
-        $this->march = $entry($this->team, '2026-03-31', [$this->e2], DayPeriod::Morning, null, 'Ramassage des feuilles');
-        $this->otherTeamEntry = $entry($this->otherTeam, '2026-04-15', [$this->e2], DayPeriod::Morning, null, 'Rebouchage des nids');
+        $this->hedges = $entry($this->category, $this->crew, '2026-04-20', [$this->e1, $this->e2], DayPeriod::Afternoon, 210, 'Taille des haies');
+        $this->mowing = $entry($this->category, null, '2026-04-14', [$this->e1], DayPeriod::FullDay, null, 'Tonte du stade');
+        $this->march = $entry($this->category, null, '2026-03-31', [$this->e2], DayPeriod::Morning, null, 'Ramassage des feuilles');
+        $this->otherCategoryEntry = $entry($this->otherCategory, $this->crew, '2026-04-15', [$this->e2], DayPeriod::Morning, null, 'Rebouchage des nids');
     });
 
     it('validates the planning PDF request', function (array $query, int $status) {
@@ -109,22 +112,22 @@ describe('planning exports', function () {
 
         $this->getJson(route('exports.planning.pdf', $query))->assertStatus($status);
     })->with([
-        'year mode is not available' => fn () => [['team_id' => $this->team->id, 'mode' => 'year', 'year' => 2026], 422],
-        'team is required' => [['mode' => 'month', 'month' => '2026-04'], 422],
-        'month format' => fn () => [['team_id' => $this->team->id, 'mode' => 'month', 'month' => '04/2026'], 422],
+        'year mode is not available' => fn () => [['category_id' => $this->category->id, 'mode' => 'year', 'year' => 2026], 422],
+        'category is required' => [['mode' => 'month', 'month' => '2026-04'], 422],
+        'month format' => fn () => [['category_id' => $this->category->id, 'mode' => 'month', 'month' => '04/2026'], 422],
     ]);
 
     it('forbids users without the planning role', function () {
         actingAs(User::factory()->contributeur()->create());
 
-        $this->get(route('exports.planning.pdf', ['team_id' => $this->team->id, 'mode' => 'month', 'month' => '2026-04']))
+        $this->get(route('exports.planning.pdf', ['category_id' => $this->category->id, 'mode' => 'month', 'month' => '2026-04']))
             ->assertForbidden();
     });
 
-    it('renders the monthly planning of a team', function () {
+    it('renders the monthly planning of a category', function () {
         actingAs($this->planner);
 
-        $this->get(route('exports.planning.pdf', ['team_id' => $this->team->id, 'mode' => 'month', 'month' => '2026-04']))
+        $this->get(route('exports.planning.pdf', ['category_id' => $this->category->id, 'mode' => 'month', 'month' => '2026-04']))
             ->assertOk();
 
         Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->viewName === 'pdf.planning'
@@ -133,26 +136,36 @@ describe('planning exports', function () {
             && str_contains(renderedPdf($pdf), 'Tonte du stade'));
     });
 
-    it('renders the daily planning of a team', function () {
+    it('renders the daily planning of a category', function () {
         actingAs($this->planner);
 
-        $this->get(route('exports.planning.pdf', ['team_id' => $this->team->id, 'mode' => 'day', 'date' => '2026-04-20']))
+        $this->get(route('exports.planning.pdf', ['category_id' => $this->category->id, 'mode' => 'day', 'date' => '2026-04-20']))
             ->assertOk();
 
         Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->viewData['entries']->modelKeys() === [$this->hedges->id]);
     });
 
+    it('limits the planning of a category to a team', function () {
+        actingAs($this->planner);
+
+        $this->get(route('exports.planning.pdf', ['category_id' => $this->category->id, 'team_id' => $this->crew->id, 'mode' => 'month', 'month' => '2026-04']))
+            ->assertOk();
+
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->downloadName === 'planning-espaces-verts-equipe-leroy-rob-2026-04.pdf'
+            && $pdf->viewData['entries']->modelKeys() === [$this->hedges->id]);
+    });
+
     it('rejects the daily mode for the spreadsheet', function () {
         actingAs($this->planner);
 
-        $this->getJson(route('exports.planning.xlsx', ['team_id' => $this->team->id, 'mode' => 'day', 'date' => '2026-04-20']))
+        $this->getJson(route('exports.planning.xlsx', ['category_id' => $this->category->id, 'mode' => 'day', 'date' => '2026-04-20']))
             ->assertUnprocessable();
     });
 
     it('builds the monthly planning matrix', function () {
         actingAs($this->planner);
 
-        $response = $this->get(route('exports.planning.xlsx', ['team_id' => $this->team->id, 'mode' => 'month', 'month' => '2026-04']))
+        $response = $this->get(route('exports.planning.xlsx', ['category_id' => $this->category->id, 'mode' => 'month', 'month' => '2026-04']))
             ->assertOk()
             ->assertDownload('planning-espaces-verts-2026-04.xlsx');
 

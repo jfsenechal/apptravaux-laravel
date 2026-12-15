@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="utf-8">
-    <title>Planning {{ $team->name }} — {{ $title }}</title>
+    <title>Planning {{ $subject }} — {{ $title }}</title>
     <style>
         body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 10px; color: #1f2937; margin: 0; }
         h1 { font-size: 16px; margin: 0 0 10px; }
@@ -16,7 +16,7 @@
     </style>
 </head>
 <body>
-    <h1>Planning {{ $team->name }} — {{ $title }}</h1>
+    <h1>Planning {{ $subject }} — {{ $title }}</h1>
 
     @if ($entries->isEmpty())
         <p class="muted">Aucune tâche planifiée pour cette période.</p>

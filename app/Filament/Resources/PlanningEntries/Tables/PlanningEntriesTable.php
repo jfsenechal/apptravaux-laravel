@@ -41,33 +41,40 @@ final class PlanningEntriesTable
                     ->label('Équipe')
                     ->badge()
                     ->color('gray')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(),
                 TextColumn::make('category.name')
                     ->label('Catégorie')
                     ->placeholder('—')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('description')
                     ->label('Description')
                     ->limit(60)
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(),
                 TextColumn::make('village.name')
                     ->label('Village')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('location_detail')
                     ->label('Lieu')
                     ->searchable()
-                    ->description(fn (PlanningEntry $record): ?string => $record->building?->name),
+                    ->description(fn(PlanningEntry $record): ?string => $record->building?->name)
+                    ->toggleable(),
                 TextColumn::make('employees.last_name')
                     ->label('Ouvriers')
                     ->badge()
-                    ->limitList(4),
+                    ->limitList(4)
+                    ->toggleable(isToggledHiddenByDefault: true),
                 IconColumn::make('is_eligible')
                     ->label('Éligible')
-                    ->boolean(),
+                    ->boolean()
+                    ->toggleable(),
                 TextColumn::make('duration_minutes')
                     ->label('Durée (retour)')
-                    ->formatStateUsing(fn (int $state): string => PlanningEntry::formatMinutes($state))
-                    ->placeholder('—'),
+                    ->formatStateUsing(fn(int $state): string => PlanningEntry::formatMinutes($state))
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('creator.name')
                     ->label('Encodé par')
                     ->toggleable(isToggledHiddenByDefault: true),
@@ -84,14 +91,14 @@ final class PlanningEntriesTable
                             ->displayFormat('m/Y')
                             ->default(now()->startOfMonth()),
                     ])
-                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                    ->query(fn(Builder $query, array $data): Builder => $query->when(
                         $data['month'] ?? null,
-                        fn (Builder $query, string $month): Builder => $query->whereBetween('date', [
+                        fn(Builder $query, string $month): Builder => $query->whereBetween('date', [
                             CarbonImmutable::parse($month)->startOfMonth()->toDateString(),
                             CarbonImmutable::parse($month)->endOfMonth()->toDateString(),
                         ]),
                     ))
-                    ->indicateUsing(fn (array $data): ?string => filled($data['month'] ?? null)
+                    ->indicateUsing(fn(array $data): ?string => filled($data['month'] ?? null)
                         ? 'Mois : '.CarbonImmutable::parse($data['month'])->format('m/Y')
                         : null),
                 Filter::make('day')
@@ -101,9 +108,9 @@ final class PlanningEntriesTable
                             ->native(false)
                             ->displayFormat('d/m/Y'),
                     ])
-                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                    ->query(fn(Builder $query, array $data): Builder => $query->when(
                         $data['day'] ?? null,
-                        fn (Builder $query, string $day): Builder => $query->whereDate('date', $day),
+                        fn(Builder $query, string $day): Builder => $query->whereDate('date', $day),
                     )),
                 SelectFilter::make('category')
                     ->label('Catégorie')
@@ -111,7 +118,7 @@ final class PlanningEntriesTable
                 SelectFilter::make('employee')
                     ->label('Ouvrier')
                     ->relationship('employees', 'last_name')
-                    ->getOptionLabelFromRecordUsing(fn (Employee $record): string => $record->full_name)
+                    ->getOptionLabelFromRecordUsing(fn(Employee $record): string => $record->full_name)
                     ->searchable()
                     ->preload(),
                 SelectFilter::make('village')
@@ -124,8 +131,10 @@ final class PlanningEntriesTable
                     ->trueLabel('Reçu')
                     ->falseLabel('En attente')
                     ->queries(
-                        true: fn (Builder $query): Builder => $query->whereNotNull('duration_minutes'),
-                        false: fn (Builder $query): Builder => $query->where('is_eligible', true)->whereNull('duration_minutes'),
+                        true: fn(Builder $query): Builder => $query->whereNotNull('duration_minutes'),
+                        false: fn(Builder $query): Builder => $query->where('is_eligible', true)->whereNull(
+                            'duration_minutes'
+                        ),
                     ),
             ])
             ->recordActions([

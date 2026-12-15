@@ -28,19 +28,25 @@ final class UsersTable
                     ->label('Nom')
                     ->sortable()
                     ->searchable(),
+                TextColumn::make('name')
+                    ->label('Prénom')
+                    ->sortable()
+                    ->searchable(),
                 TextColumn::make('email')
                     ->label('E-mail')
                     ->searchable(),
                 TextColumn::make('roles')
                     ->label('Rôles')
-                    ->badge(),
+                    ->badge()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 IconColumn::make('notify_by_email')
                     ->label('E-mails')
-                    ->boolean(),
+                    ->boolean()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('updated_at')
                     ->dateTime()
                     ->sortable()

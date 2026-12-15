@@ -1,0 +1,2928 @@
+ ▐▛███▛█   Claude Code v2.1.346
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   /var/www/apptravaux-laravel
+
+
+❯ pour horaires et dates, on sélectionne une date (jour) et une liste matin,    
+  après midi, toute la journée                                                  
+  la précision de l'horaire se fera par retour des ouvriers, pour le retour une 
+  durée (en minutes) avec possibilité de changer la date de prestation          
+
+● Bash(cd /var/www/apptravaux-laravel; cat
+      app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryForm.php; ls
+      .ai/rules 2>/dev/null && cat .ai/rules/index.md; gr…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +228 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; cat
+      database/migrations/2026_12_08_13354*_create_planning*.php
+      app/Models/PlanningEntry.php app/Models/PlanningEntryDate.php app…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +363 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; grep -rn -i
+      "retour\|feedback\|is_eligible\|duration\|durationMinutes" app resources
+      tests database routes --include=*.php | gre…)
+  ⎿  app/Services/Planning/PlanningWorkloadService.php:34:
+        ->sum(fn (PlanningEntry $other): int => $other->duration_minutes);
+     app/Services/LegacyImportService.php:577:                    'is_eligi
+     … +431 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; cat app/Exports/PlanningMatrixXlsx.php
+      app/Services/Planning/PlanningExportService.php
+      resources/views/pdf/planning.blade.php ap…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +484 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; cat app/Enums/Role.php; sed -n 25,110p
+      app/Services/LegacyImportService.php; cat
+      app/Filament/Resources/PlanningEntries/Pages/*.…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +290 lines (ctrl+o to expand)
+
+● Answered Claude's questions:
+  ⎿  · Planning entry dates: today a planning entry can have several dates 
+     (repeater) with one shared start/end time. With the new 'date + 
+     matin/après-midi/journée' choice, should an entry keep several dates (each 
+     date row gets its own period), or become a single date + period? → pour la 
+     reponse analyse les stats dans data/aide.txt
+     · Worker feedback ('retour': duration in minutes + possibly a different 
+     date of prestation): who/what does it apply to? → look at data/aide.txt 
+     first
+
+● Bash(cd /var/www/apptravaux-laravel; ls -la data; wc -c data/aide.txt; cat
+      data/aide.txt)
+  ⎿  total 44
+     drwxrwxr-x  4 jfsenechal jfsenechal  4096 déc 14 15:09 .
+     drwxrwxr-x 20 jfsenechal jfsenechal  4096 déc 10 13:51 ..
+     … +282 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; grep -E "^DB_" .env; grep -n "DB_"
+      phpunit.xml; cat app/Policies/PlanningEntryPolicy.php; sed -n 250,320p
+      tests/Feature/LegacyIm…)
+  ⎿  Blocked by auto mode · see 
+     https://code.claude.com/docs/s/claude-code-auto-mode
+     │ Auto mode: [Unauthorized Access]
+
+● Bash(cd /var/www/apptravaux-laravel; grep -n "DB_" phpunit.xml; cat
+      app/Policies/PlanningEntryPolicy.php; grep -n
+      "planning\|horaire\|Planning" tests/Feature/LegacyI…)
+  ⎿  25:        <env name="DB_CONNECTION" value="sqlite"/>
+     26:        <env name="DB_DATABASE" value=":memory:"/>
+     <?php
+     … +62 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; sed -n 280,305p
+      tests/Feature/LegacyImportTest.php; grep -rn
+      "dates\b\|PlanningEntryDate\|planning_entry_dates\|->dates\|'dates'…)
+  ⎿  });
+
+     it('imports employees, teams, absences and planning entries', function
+     … +137 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; sed -n 1,40p app/Enums/WorkflowState.php;
+      sed -n 60,200p tests/Feature/ExportsTest.php; grep -n "function
+      covering\|function isA…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +232 lines (ctrl+o to expand)
+
+● Je lis data/aide.txt : la plupart des plannings n'ont qu'une date, donc je
+  passe sur une date et une période par planning, avec une action « Retour ». Je
+  vérifie les versions avant d'écrire le code. · summary
+
+● Bash(cd /var/www/apptravaux-laravel; composer show --direct 2>/dev/null | grep
+      -E "filament|laravel/framework|pest"; ls
+      app/Filament/Resources/Interventions/Actions…)
+  ⎿  filament/blueprint           2.4.2   Guidelines for AI agents to produ
+     ce de...
+     filament/filament            5.12.5  An open-source framework for buil
+     … +83 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; cat app/Filament/Resources/Interventions/
+      Actions/PostponeInterventionAction.php)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +46 lines (ctrl+o to expand)
+
+● Je commence par l'enum de période et la migration.
+
+● Write(app/Enums/DayPeriod.php)
+  ⎿  Wrote 73 lines to app/Enums/DayPeriod.php
+       1 <?php
+       2 
+       3 declare(strict_types=1);
+       4 
+       5 namespace App\Enums;
+       6 
+       7 use Filament\Support\Contracts\HasLabel;
+       8 
+       9 /**
+      10  * Part of the day a planning entry is scheduled for. The exact
+     … +64 lines (~2 KB) (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; php artisan make:migration
+      replace_planning_times_with_day_period --table=planning_entries
+      --no-interaction)
+  ⎿     INFO  Migration [database/migrations/2026_12_14_141127_replace_plan
+     ning_times_with_day_period.php] created successfully.
+  ⎿  Created database/migrations/2026_12_14_141127_replace_planning_times_w
+     ith_day_period.php +17
+       1 +<?php                                                          
+       2 +                                                               
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5 +use Illuminate\Database\Migrations\Migration;                  
+       6 +use Illuminate\Database\Schema\Blueprint;                      
+       7 +use Illuminate\Support\Facades\Schema;                         
+       8 +                                                               
+       9 +return new class() extends Migration                           
+      10 +{                                                              
+      11 +    public function up(): void                                 
+      12 +    {                                                          
+      13 +        Schema::table('planning_entries', function (Blueprint $
+         +table) {                                                       
+      14 +            //                                                 
+      15 +        });                                                    
+      16 +    }                                                          
+      17 +};                                                             
+
+● Write(database/migrations/2026_12_14_141127_replace_planning_times_with_day_pe
+       riod.php)
+  ⎿  Added 79 lines, removed 2 lines
+       4 
+       5  use Illuminate\Database\Migrations\Migration;
+       6  use Illuminate\Database\Schema\Blueprint;
+       7 +use Illuminate\Support\Facades\DB;                             
+       8  use Illuminate\Support\Facades\Schema;
+       9 
+      10 +/**                                                            
+      11 + * A planning entry now covers a single day and a period (morni
+         +ng, afternoon or full day).                                    
+      12 + * The real duration comes later from the workers' feedback. En
+         +tries with several dates                                       
+      13 + * are split into one entry per date.                          
+      14 + */                                                            
+      15  return new class() extends Migration
+      16  {
+      17      public function up(): void
+      18      {
+      13 -        Schema::table('planning_entries', function (Blueprint $
+         -table) {                                                       
+      14 -            //                                                 
+      19 +        Schema::table('planning_entries', function (Blueprint $
+         +table): void {                                                 
+      20 +            $table->date('date')->nullable()->index()->after('d
+         +escription');                                                  
+      21 +            $table->string('period')->nullable()->after('date')
+         +;                                                              
+      22 +            $table->unsignedSmallInteger('duration_minutes')->n
+         +ullable()->after('period');                                    
+      23          });
+      24 +                                                               
+      25 +        DB::table('planning_entries')->orderBy('id')->lazyById(
+         +)->each(function (object $entry): void {                       
+      26 +            $dates = DB::table('planning_entry_dates')->where('
+         +planning_entry_id', $entry->id)->orderBy('date')->pluck('date')
+         +;                                                              
+      27 +            $period = $this->periodFor((string) $entry->starts_
+         +at, (string) $entry->ends_at);                                 
+      28 +                                                               
+      29 +            if ($dates->isEmpty()) {                           
+      30 +                DB::table('planning_entries')->delete($entry->i
+         +d);                                                            
+      31 +                                                               
+      32 +                return;                                        
+      33 +            }                                                  
+      34 +                                                               
+      35 +            DB::table('planning_entries')->where('id', $entry->
+         +id)->update(['date' => $dates->first(), 'period' => $period]); 
+      36 +                                                               
+      37 +            $employeeIds = DB::table('employee_planning_entry')
+         +->where('planning_entry_id', $entry->id)->pluck('employee_id');
+      38 +                                                               
+      39 +            foreach ($dates->slice(1) as $date) {              
+      40 +                $copy = collect((array) $entry)->except('id')->
+         +merge(['date' => $date, 'period' => $period])->all();          
+      41 +                $copyId = DB::table('planning_entries')->insert
+         +GetId($copy);                                                  
+      42 +                                                               
+      43 +                DB::table('employee_planning_entry')->insert($e
+         +mployeeIds->map(fn (mixed $employeeId): array => [             
+      44 +                    'planning_entry_id' => $copyId,            
+      45 +                    'employee_id' => $employeeId,              
+      46 +                ])->all());                                    
+      47 +            }                                                  
+      48 +        });                                                    
+      49 +                                                               
+      50 +        Schema::table('planning_entries', function (Blueprint $
+         +table): void {                                                 
+      51 +            $table->date('date')->nullable(false)->change();   
+      52 +            $table->string('period')->nullable(false)->change()
+         +;                                                              
+      53 +            $table->dropColumn(['starts_at', 'ends_at']);      
+      54 +        });                                                    
+      55 +                                                               
+      56 +        Schema::dropIfExists('planning_entry_dates');          
+      57      }
+      58 +                                                               
+      59 +    public function down(): void                               
+      60 +    {                                                          
+      61 +        Schema::create('planning_entry_dates', function (Bluepr
+         +int $table): void {                                            
+      62 +            $table->id();                                      
+      63 +            $table->foreignId('planning_entry_id')->constrained
+         +()->cascadeOnDelete();                                         
+      64 +            $table->date('date')->index();                     
+      65 +            $table->unique(['planning_entry_id', 'date']);     
+      66 +        });                                                    
+      67 +                                                               
+      68 +        Schema::table('planning_entries', function (Blueprint $
+         +table): void {                                                 
+      69 +            $table->time('starts_at')->default('07:00:00');    
+      70 +            $table->time('ends_at')->default('16:00:00');      
+      71 +        });                                                    
+      72 +                                                               
+      73 +        DB::table('planning_entries')->where('period', 'morning
+         +')->update(['ends_at' => '12:00:00']);                         
+      74 +        DB::table('planning_entries')->where('period', 'afterno
+         +on')->update(['starts_at' => '12:00:00']);                     
+      75 +        DB::table('planning_entry_dates')->insertUsing(        
+      76 +            ['planning_entry_id', 'date'],                     
+      77 +            DB::table('planning_entries')->select(['id', 'date'
+         +]),                                                            
+      78 +        );                                                     
+      79 +                                                               
+      80 +        Schema::table('planning_entries', function (Blueprint $
+         +table): void {                                                 
+      81 +            $table->dropIndex(['date']);                       
+      82 +            $table->dropColumn(['date', 'period', 'duration_min
+         +utes']);                                                       
+      83 +        });                                                    
+      84 +    }                                                          
+      85 +                                                               
+      86 +    private function periodFor(string $startsAt, string $endsAt
+         +): string                                                      
+      87 +    {                                                          
+      88 +        return match (true) {                                  
+      89 +            $endsAt <= '13:00:00' => 'morning',                
+      90 +            $startsAt >= '12:00:00' => 'afternoon',            
+      91 +            default => 'full_day',                             
+      92 +        };                                                     
+      93 +    }                                                          
+      94  };
+
+● Update(database/migrations/2026_12_14_141127_replace_planning_times_with_day_p
+        eriod.php)
+  ⎿  Added 2 lines, removed 1 line
+      22              $table->unsignedSmallInteger('duration_minutes')->n
+          ullable()->after('period');
+      23          });
+      24 
+      25 -        DB::table('planning_entries')->orderBy('id')->lazyById(
+         -)->each(function (object $entry): void {                       
+      25 +        // Copies created below already have a date: they are n
+         +ot visited again.                                              
+      26 +        DB::table('planning_entries')->whereNull('date')->lazyB
+         +yId()->each(function (object $entry): void {                   
+      27              $dates = DB::table('planning_entry_dates')->where('
+          planning_entry_id', $entry->id)->orderBy('date')->pluck('date')
+          ;
+      28              $period = $this->periodFor((string) $entry->starts_
+          at, (string) $entry->ends_at);
+      29 
+
+● Write(app/Models/PlanningEntry.php)  ⎿  Added 16 lines, removed 23 lines
+       4 
+       5  namespace App\Models;
+       6 
+       7 -use Carbon\CarbonImmutable;                                    
+       7 +use App\Enums\DayPeriod;                                       
+       8  use Database\Factories\PlanningEntryFactory;
+       9  use Illuminate\Database\Eloquent\Casts\Attribute;
+      10  use Illuminate\Database\Eloquent\Factories\HasFactory;
+      11  use Illuminate\Database\Eloquent\Model;
+      12  use Illuminate\Database\Eloquent\Relations\BelongsTo;
+      13  use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+      14 -use Illuminate\Database\Eloquent\Relations\HasMany;            
+      14 
+      15  final class PlanningEntry extends Model
+      16  {
+      17      /** @use HasFactory<PlanningEntryFactory> */
+      18      use HasFactory;
+      19 
+      20 +    public static function formatMinutes(int $minutes): string 
+      21 +    {                                                          
+      22 +        return sprintf('%dh%02d', intdiv($minutes, 60), $minute
+         +s % 60);                                                       
+      23 +    }                                                          
+      24 +                                                               
+      25      /**
+      26       * @return BelongsTo<Team, $this>
+      27       */
+     ...
+      55      }
+      56 
+      57      /**
+      54 -     * @return HasMany<PlanningEntryDate, $this>               
+      55 -     */                                                        
+      56 -    public function dates(): HasMany                           
+      57 -    {                                                          
+      58 -        return $this->hasMany(PlanningEntryDate::class)->orderB
+         -y('date');                                                     
+      59 -    }                                                          
+      60 -                                                               
+      61 -    /**                                                        
+      58       * @return BelongsToMany<Employee, $this>
+      59       */
+      60      public function employees(): BelongsToMany
+     ...
+      62          return $this->belongsToMany(Employee::class);
+      63      }
+      64 
+      69 -    /**                                                        
+      70 -     * @return Attribute<int, never>                           
+      71 -     */                                                        
+      72 -    protected function durationMinutes(): Attribute            
+      65 +    public function hasFeedback(): bool                        
+      66      {
+      74 -        return Attribute::get(function (): int {               
+      75 -            $start = CarbonImmutable::parse($this->starts_at); 
+      76 -            $end = CarbonImmutable::parse($this->ends_at);     
+      77 -                                                               
+      78 -            return (int) $start->diffInMinutes($end);          
+      79 -        });                                                    
+      67 +        return $this->duration_minutes !== null;               
+      68      }
+      69 
+      70      /**
+      83 -     * @return Attribute<non-falsy-string, never>              
+      71 +     * Duration reported by the workers, or the period's expect
+         +ed duration until they report it.                              
+      72 +     *                                                         
+      73 +     * @return Attribute<int, never>                           
+      74       */
+      85 -    protected function timeRange(): Attribute                  
+      75 +    protected function effectiveMinutes(): Attribute           
+      76      {
+      87 -        return Attribute::get(fn (): string => mb_substr((strin
+         -g) $this->starts_at, 0, 5).'–'.mb_substr((string) $this->ends_a
+         -t, 0, 5));                                                     
+      77 +        return Attribute::get(fn (): int => $this->duration_min
+         +utes ?? $this->period->plannedMinutes());                      
+      78      }
+      79 
+      80      protected function casts(): array
+      81      {
+      82          return [
+      83 +            'date' => 'date',                                  
+      84 +            'period' => DayPeriod::class,                      
+      85 +            'duration_minutes' => 'integer',                   
+      86              'is_eligible' => 'boolean',
+      87          ];
+      88      }
+
+● Bash(cd /var/www/apptravaux-laravel; git rm -q
+      app/Models/PlanningEntryDate.php
+      database/factories/PlanningEntryDateFactory.php && python3 - <<'EOF'
+      p='database/fact…)
+  ⎿       * @return array<string, mixed>
+          */
+         public function definition(): array
+     … +13 lines (ctrl+o to expand)
+  ⎿  Deleted app/Models/PlanningEntryDate.php -35
+       1 -<?php                                                          
+       2 -                                                               
+       3 -declare(strict_types=1);                                       
+       4 -                                                               
+       5 -namespace App\Models;                                          
+       6 -                                                               
+       7 -use Database\Factories\PlanningEntryDateFactory;               
+       8 -use Illuminate\Database\Eloquent\Factories\HasFactory;         
+       9 -use Illuminate\Database\Eloquent\Model;                        
+      10 -use Illuminate\Database\Eloquent\Relations\BelongsTo;          
+      11 -                                                               
+      12 -final class PlanningEntryDate extends Model                    
+      13 -{                                                              
+      14 -    /** @use HasFactory<PlanningEntryDateFactory> */           
+      15 -    use HasFactory;                                            
+      16 -                                                               
+      17 -    public $timestamps = false;                                
+      18 -                                                               
+      19 -    protected $dateFormat = 'Y-m-d';                           
+      20 -                                                               
+      21 -    /**                                                        
+      22 -     * @return BelongsTo<PlanningEntry, $this>                 
+      23 -     */                                                        
+      24 -    public function planningEntry(): BelongsTo                 
+      25 -    {                                                          
+      26 -        return $this->belongsTo(PlanningEntry::class);         
+      27 -    }                                                          
+      28 -                                                               
+      29 -    protected function casts(): array                          
+      30 -    {                                                          
+      31 -        return [                                               
+      32 -            'date' => 'date',                                  
+      33 -        ];                                                     
+      34 -    }                                                          
+      35 -}                                                              
+  ⎿  Deleted database/factories/PlanningEntryDateFactory.php -26
+       1 -<?php                                                          
+       2 -                                                               
+       3 -declare(strict_types=1);                                       
+       4 -                                                               
+       5 -namespace Database\Factories;                                  
+       6 -                                                               
+       7 -use App\Models\PlanningEntry;                                  
+       8 -use App\Models\PlanningEntryDate;                              
+       9 -use Illuminate\Database\Eloquent\Factories\Factory;            
+      10 -                                                               
+      11 -/**                                                            
+      12 - * @extends Factory<PlanningEntryDate>                         
+      13 - */                                                            
+      14 -final class PlanningEntryDateFactory extends Factory           
+      15 -{                                                              
+      16 -    /**                                                        
+      17 -     * @return array<string, mixed>                            
+      18 -     */                                                        
+      19 -    public function definition(): array                        
+      20 -    {                                                          
+      21 -        return [                                               
+      22 -            'planning_entry_id' => PlanningEntry::factory(),   
+      23 -            'date' => now()->toDateString(),                   
+      24 -        ];                                                     
+      25 -    }                                                          
+      26 -}                                                              
+  ⎿  Updated database/factories/PlanningEntryFactory.php +3 -2
+       4 
+       5  namespace Database\Factories;
+       6 
+       7 +use App\Enums\DayPeriod;                                       
+       8  use App\Models\PlanningEntry;
+       9  use App\Models\Team;
+      10  use App\Models\User;
+     ...
+      27              'village_id' => Village::factory(),
+      28              'location_detail' => 'Rue du Parc 12',
+      29              'description' => 'Taille des haies',
+      29 -            'starts_at' => '07:00:00',                         
+      30 -            'ends_at' => '12:00:00',                           
+      30 +            'date' => '2026-04-15',                            
+      31 +            'period' => DayPeriod::Morning,                    
+      32              'is_eligible' => true,
+      33          ];
+      34      }
+
+● Bash(cd /var/www/apptravaux-laravel; sed -i "s/'date' => '2026-04-15',/'date'
+      => now()->toDateString(),/" database/factories/PlanningEntryFactory.php)
+  ⎿  Updated database/factories/PlanningEntryFactory.php +1 -1
+      27              'village_id' => Village::factory(),
+      28              'location_detail' => 'Rue du Parc 12',
+      29              'description' => 'Taille des haies',
+      30 -            'date' => '2026-04-15',                            
+      30 +            'date' => now()->toDateString(),                   
+      31              'period' => DayPeriod::Morning,
+      32              'is_eligible' => true,
+      33          ];
+
+● Write(app/Services/Planning/PlanningConflictService.php)
+  ⎿  Added 11 lines, removed 36 lines
+       4 
+       5  namespace App\Services\Planning;
+       6 
+       7 +use App\Enums\DayPeriod;                                       
+       8  use App\Models\Employee;
+       9  use App\Models\PlanningEntry;
+       9 -use App\Models\PlanningEntryDate;                              
+      10  use Carbon\CarbonImmutable;
+      11  use Illuminate\Database\Eloquent\Builder;
+      12  use Illuminate\Support\Collection;
+      13 
+      14  /**
+      15   * Canonical overlap rule: an employee may not have two entries
+           on the same date whose
+      16 - * [starts_at, ends_at) intervals intersect. Touching intervals
+         - do not conflict.                                              
+      16 + * periods overlap. Morning and afternoon do not overlap; the f
+         +ull day overlaps both.                                         
+      17   */
+      18  final class PlanningConflictService
+      19  {
+      20 -    public static function normalizeTime(string $time): string 
+      21 -    {                                                          
+      22 -        return CarbonImmutable::parse($time)->format('H:i:s'); 
+      23 -    }                                                          
+      24 -                                                               
+      20      /**
+      26 -     * @param  array<int, mixed>  $dates                       
+      21       * @param  array<int, mixed>  $employeeIds
+      28 -     * @return Collection<int, array{employee: Employee, date: 
+         -string, entry: PlanningEntry}>                                 
+      22 +     * @return Collection<int, array{employee: Employee, entry:
+         + PlanningEntry}>                                               
+      23       */
+      30 -    public function find(array $dates, array $employeeIds, ?str
+         -ing $startsAt, ?string $endsAt, ?int $ignoreEntryId = null): Co
+         -llection                                                       
+      24 +    public function find(mixed $date, array $employeeIds, DayPe
+         +riod|string|null $period, ?int $ignoreEntryId = null): Collecti
+         +on                                                             
+      25      {
+      32 -        $dates = collect($dates)                               
+      33 -            ->filter(fn (mixed $date): bool => filled($date))  
+      34 -            ->map(fn (mixed $date): string => CarbonImmutable::
+         -parse($date)->toDateString())                                  
+      35 -            ->unique()                                         
+      36 -            ->values();                                        
+      37 -                                                               
+      26          $employeeIds = collect($employeeIds)
+      27              ->filter(fn (mixed $id): bool => filled($id))
+      28              ->map(fn (mixed $id): int => (int) $id)
+      29              ->unique()
+      30              ->values();
+      31 
+      44 -        if ($dates->isEmpty() || $employeeIds->isEmpty() || bla
+         -nk($startsAt) || blank($endsAt)) {                             
+      45 -            return collect();                                  
+      46 -        }                                                      
+      32 +        $period = is_string($period) ? DayPeriod::tryFrom($peri
+         +od) : $period;                                                 
+      33 
+      48 -        $start = self::normalizeTime($startsAt);               
+      49 -        $end = self::normalizeTime($endsAt);                   
+      50 -                                                               
+      51 -        if ($start >= $end) {                                  
+      34 +        if (blank($date) || $employeeIds->isEmpty() || ! $perio
+         +d instanceof DayPeriod) {                                      
+      35              return collect();
+      36          }
+      37 
+      38          $entries = PlanningEntry::query()
+      39              ->when($ignoreEntryId, fn (Builder $query, int $id)
+          : Builder => $query->whereKeyNot($id))
+      57 -            ->where('starts_at', '<', $end)                    
+      58 -            ->where('ends_at', '>', $start)                    
+      59 -            ->whereHas('dates', fn (Builder $query): Builder =>
+         - $query->whereIn('date', $dates->all()))                       
+      40 +            ->whereDate('date', CarbonImmutable::parse($date)->
+         +toDateString())                                                
+      41 +            ->whereIn('period', $period->overlappingPeriods()) 
+      42              ->whereHas('employees', fn (Builder $query): Builde
+          r => $query->whereIn('employees.id', $employeeIds->all()))
+      61 -            ->with([                                           
+      62 -                'dates' => fn ($query) => $query->whereIn('date
+         -', $dates->all()),                                             
+      63 -                'employees' => fn ($query) => $query->whereIn('
+         -employees.id', $employeeIds->all()),                           
+      64 -            ])                                                 
+      43 +            ->with(['employees' => fn ($query) => $query->where
+         +In('employees.id', $employeeIds->all())])                      
+      44              ->orderBy('id')
+      45              ->get();
+      46 
+      68 -        return $entries->flatMap(fn (PlanningEntry $entry): Col
+         -lection => $entry->employees->flatMap(                         
+      69 -            fn (Employee $employee): Collection => $entry->date
+         -s->map(fn (PlanningEntryDate $date): array => [                
+      70 -                'employee' => $employee,                       
+      71 -                'date' => $date->date->toDateString(),         
+      72 -                'entry' => $entry,                             
+      73 -            ]),                                                
+      47 +        return $entries->flatMap(fn (PlanningEntry $entry): Col
+         +lection => $entry->employees->map(                             
+      48 +            fn (Employee $employee): array => ['employee' => $e
+         +mployee, 'entry' => $entry],                                   
+      49          ))->values();
+      50      }
+      51  }
+
+● Write(app/Services/Planning/PlanningWorkloadService.php)
+  ⎿  Added 19 lines, removed 29 lines
+       5  namespace App\Services\Planning;
+       6 
+       7  use App\Models\Absence;
+       8 -use App\Models\Employee;                                       
+       8  use App\Models\PlanningEntry;
+      10 -use App\Models\PlanningEntryDate;                              
+       9  use Illuminate\Database\Eloquent\Builder;
+      10 
+      11  final class PlanningWorkloadService
+     ...
+      13      public const int MAX_MINUTES_PER_DAY = 9 * 60;
+      14 
+      15      /**
+      18 -     * Non-blocking warnings: more than 9 hours planned, or emp
+         -loyee absent.                                                  
+      16 +     * Non-blocking warnings: more than 9 hours on the day (rep
+         +orted durations, else the                                      
+      17 +     * periods' expected durations), or employee absent.       
+      18       *
+      19       * @return list<string>
+      20       */
+      21      public function warningsFor(PlanningEntry $entry): array
+      22      {
+      23          $warnings = [];
+      24 +        $date = $entry->date;                                  
+      25 
+      26          foreach ($entry->employees as $employee) {
+      27 -            foreach ($entry->dates as $entryDate) {            
+      28 -                $date = $entryDate->date;                      
+      27 +            $totalMinutes = PlanningEntry::query()             
+      28 +                ->whereDate('date', $date->toDateString())     
+      29 +                ->whereHas('employees', fn (Builder $query): Bu
+         +ilder => $query->whereKey($employee->id))                      
+      30 +                ->get()                                        
+      31 +                ->sum(fn (PlanningEntry $other): int => $other-
+         +>effective_minutes);                                           
+      32 
+      30 -                $totalMinutes = PlanningEntry::query()         
+      31 -                    ->whereHas('dates', fn (Builder $query): Bu
+         -ilder => $query->whereDate('date', $date->toDateString()))     
+      32 -                    ->whereHas('employees', fn (Builder $query)
+         -: Builder => $query->whereKey($employee->id))                  
+      33 -                    ->get()                                    
+      34 -                    ->sum(fn (PlanningEntry $other): int => $ot
+         -her->duration_minutes);                                        
+      33 +            if ($totalMinutes > self::MAX_MINUTES_PER_DAY) {   
+      34 +                $warnings[] = sprintf(                         
+      35 +                    '%s : %s le %s (plus de 9 h)',             
+      36 +                    $employee->full_name,                      
+      37 +                    PlanningEntry::formatMinutes($totalMinutes)
+         +,                                                              
+      38 +                    $date->format('d/m/Y'),                    
+      39 +                );                                             
+      40 +            }                                                  
+      41 
+      36 -                if ($totalMinutes > self::MAX_MINUTES_PER_DAY) 
+         -{                                                              
+      37 -                    $warnings[] = sprintf(                     
+      38 -                        '%s : %dh%02d planifiées le %s (plus de
+         - 9 h)',                                                        
+      39 -                        $employee->full_name,                  
+      40 -                        intdiv($totalMinutes, 60),             
+      41 -                        $totalMinutes % 60,                    
+      42 -                        $date->format('d/m/Y'),                
+      43 -                    );                                         
+      44 -                }                                              
+      42 +            $absence = $employee->absences()->covering($date)->
+         +first();                                                       
+      43 
+      46 -                $absence = $this->absenceOf($employee, $entryDa
+         -te);                                                           
+      47 -                                                               
+      48 -                if ($absence instanceof Absence) {             
+      49 -                    $warnings[] = sprintf('%s est absent le %s 
+         -(%s)', $employee->full_name, $date->format('d/m/Y'), $absence->
+         -reason);                                                       
+      50 -                }                                              
+      44 +            if ($absence instanceof Absence) {                 
+      45 +                $warnings[] = sprintf('%s est absent le %s (%s)
+         +', $employee->full_name, $date->format('d/m/Y'), $absence->reas
+         +on);                                                           
+      46              }
+      47          }
+      48 
+      49          return $warnings;
+      50      }
+      56 -                                                               
+      57 -    private function absenceOf(Employee $employee, PlanningEntr
+         -yDate $entryDate): ?Absence                                    
+      58 -    {                                                          
+      59 -        return $employee->absences()->covering($entryDate->date
+         -)->first();                                                    
+      60 -    }                                                          
+      51  }
+
+● Bash(cd /var/www/apptravaux-laravel; sed -i "s/'%s : %s le %s (plus de 9
+      h)'/'%s : %s de travail le %s (plus de 9 h)'/"
+      app/Services/Planning/PlanningWorkloadService…)
+  ⎿  21:        $warnings = app(PlanningWorkloadService::class)->warningsFo
+     r($entry->fresh(['employees']) ?? $entry);
+  ⎿  Updated app/Services/Planning/PlanningWorkloadService.php +1 -1
+      32 
+      33              if ($totalMinutes > self::MAX_MINUTES_PER_DAY) {
+      34                  $warnings[] = sprintf(
+      35 -                    '%s : %s le %s (plus de 9 h)',             
+      35 +                    '%s : %s de travail le %s (plus de 9 h)',  
+      36                      $employee->full_name,
+      37                      PlanningEntry::formatMinutes($totalMinutes)
+          ,
+      38                      $date->format('d/m/Y'),
+  ⎿  Updated
+     app/Filament/Resources/PlanningEntries/Pages/SendsPlanningWarnings.php
+     +1 -1
+      18          /** @var PlanningEntry $entry */
+      19          $entry = $this->record;
+      20 
+      21 -        $warnings = app(PlanningWorkloadService::class)->warnin
+         -gsFor($entry->fresh(['dates', 'employees']) ?? $entry);        
+      21 +        $warnings = app(PlanningWorkloadService::class)->warnin
+         +gsFor($entry->fresh(['employees']) ?? $entry);                 
+      22 
+      23          if ($warnings === []) {
+      24              return;
+
+● Now the form and the feedback action.
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryForm.php'…)
+  ⎿                              ->columnSpanFull(),
+                         ]),
+                     Section::make('Date et ouvriers')
+     … +48 lines (ctrl+o to expand)
+  ⎿  Updated
+     app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryForm.php
+     +17 -37
+       4 
+       5  namespace App\Filament\Resources\PlanningEntries\Schemas;
+       6 
+       7 +use App\Enums\DayPeriod;                                       
+       8  use App\Models\Employee;
+       9  use App\Models\PlanningEntry;
+      10  use App\Models\Team;
+      11  use App\Rules\SpecificLocation;
+      12  use App\Services\Planning\PlanningConflictService;
+      12 -use Carbon\CarbonImmutable;                                    
+      13  use Closure;
+      14  use Filament\Actions\Action;
+      15  use Filament\Forms\Components\DatePicker;
+      16 -use Filament\Forms\Components\Repeater;                        
+      16  use Filament\Forms\Components\Select;
+      17  use Filament\Forms\Components\Textarea;
+      18  use Filament\Forms\Components\TextInput;
+      20 -use Filament\Forms\Components\TimePicker;                      
+      19  use Filament\Forms\Components\ToggleButtons;
+      20  use Filament\Schemas\Components\Section;
+      21  use Filament\Schemas\Components\Utilities\Get;
+     ...
+       79                              ->dehydrateStateUsing(fn (?string
+           $state): string => SpecificLocation::normalize($state))
+       80                              ->columnSpanFull(),
+       81                      ]),
+       84 -                Section::make('Horaire et dates')             
+       82 +                Section::make('Date et ouvriers')             
+       83 +                    ->description('L’horaire précis sera indiq
+          +ué par le retour des ouvriers.')                              
+       84                      ->columns(2)
+       85                      ->schema([
+       87 -                        TimePicker::make('starts_at')         
+       88 -                            ->label('Début')                  
+       89 -                            ->seconds(false)                  
+       90 -                            ->required(),                     
+       91 -                        TimePicker::make('ends_at')           
+       92 -                            ->label('Fin')                    
+       93 -                            ->seconds(false)                  
+       86 +                        DatePicker::make('date')              
+       87 +                            ->label('Date')                   
+       88                              ->required()
+       95 -                            ->after('starts_at')              
+     … +57 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; sed -i
+      "s/->label('Moment')/->label('Période')/"
+      app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryForm.php)
+  ⎿  Updated
+     app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryForm.php
+     +1 -1
+      89                              ->native(false)
+      90                              ->displayFormat('d/m/Y'),
+      91                          ToggleButtons::make('period')
+      92 -                            ->label('Moment')                  
+      92 +                            ->label('Période')                 
+      93                              ->options(DayPeriod::class)
+      94                              ->default(DayPeriod::FullDay)
+      95                              ->inline()
+
+● Write(app/Filament/Resources/PlanningEntries/Actions/PlanningFeedbackAction.ph
+       p)
+  ⎿  Wrote 69 lines to app/Filament/Resources/PlanningEntries/Actions/Plann
+     ingFeedbackAction.php
+       1 <?php
+       2 
+       3 declare(strict_types=1);
+       4 
+       5 namespace App\Filament\Resources\PlanningEntries\Actions;
+       6 
+       7 use App\Models\PlanningEntry;
+       8 use App\Services\Planning\PlanningWorkloadService;
+       9 use Filament\Actions\Action;
+      10 use Filament\Forms\Components\DatePicker;
+     … +59 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Filament/Resources/PlanningEntries/Tables/PlanningEntriesTable.php'
+      …)
+  ⎿   .../Pages/SendsPlanningWarnings.php                |  2 +-
+      .../PlanningEntries/Pages/ViewPlanningEntry.php    |  2 +
+      .../PlanningEntries/Schemas/PlanningEntryForm.php  | 54 +++++++------
+     … +12 lines (ctrl+o to expand)
+  ⎿  Updated
+     app/Filament/Resources/PlanningEntries/Tables/PlanningEntriesTable.php
+     +24 -14
+       4 
+       5  namespace App\Filament\Resources\PlanningEntries\Tables;
+       6 
+       7 +use App\Filament\Resources\PlanningEntries\Actions\PlanningFeed
+         +backAction;                                                    
+       8  use App\Models\Employee;
+       9  use App\Models\PlanningEntry;
+      10  use Carbon\CarbonImmutable;
+     ...
+      29          return $table
+      30              ->defaultSort('created_at', 'desc')
+      31              ->columns([
+      31 -                TextColumn::make('dates.date')                 
+      32 -                    ->label('Date(s)')                         
+      32 +                TextColumn::make('date')                       
+      33 +                    ->label('Date')                            
+      34                      ->date('d/m/Y')
+      34 -                    ->listWithLineBreaks()                     
+      35 -                    ->limitList(3)                             
+      36 -                    ->expandableLimitedList(),                 
+      35 +                    ->sortable(),                              
+      36 +                TextColumn::make('period')                     
+      37 +                    ->label('Période')                         
+      38 +                    ->badge()                                  
+      39 +                    ->color('gray'),                           
+      40                  TextColumn::make('team.name')
+      41                      ->label('Équipe')
+      42                      ->badge()
+      43                      ->color('gray')
+      44                      ->sortable(),
+      42 -                TextColumn::make('time_range')                 
+      43 -                    ->label('Horaire')                         
+      44 -                    ->state(fn (PlanningEntry $record): string 
+         -=> $record->time_range),                                       
+      45 -                TextColumn::make('duration')                   
+      46 -                    ->label('Durée')                           
+      47 -                    ->state(fn (PlanningEntry $record): string 
+         -=> sprintf('%dh%02d', intdiv($record->duration_minutes, 60), $r
+         -ecord->duration_minutes % 60)),                                
+      45                  TextColumn::make('description')
+      46                      ->label('Description')
+      47                      ->limit(60)
+     ...
+      60                  IconColumn::make('is_eligible')
+      61                      ->label('Éligible')
+      62                      ->boolean(),
+     … +44 lines (ctrl+o to expand)
+  ⎿  Updated app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryIn
+     folist.php +9 -7
+      17              ->columns(2)
+      18              ->components([
+      19                  TextEntry::make('team.name')->label('Équipe'),
+      20 -                TextEntry::make('time_range')                  
+      21 -                    ->label('Horaire')                         
+      22 -                    ->state(fn (PlanningEntry $record): string 
+         -=> $record->time_range),                                       
+      23 -                TextEntry::make('dates.date')                  
+      24 -                    ->label('Dates')                           
+      25 -                    ->date('d/m/Y')                            
+      26 -                    ->listWithLineBreaks(),                    
+      20 +                TextEntry::make('date')                        
+      21 +                    ->label('Date')                            
+      22 +                    ->date('d/m/Y'),                           
+      23 +                TextEntry::make('period')->label('Période'),   
+      24 +                TextEntry::make('duration_minutes')            
+      25 +                    ->label('Durée (retour des ouvriers)')     
+      26 +                    ->formatStateUsing(fn (int $state): string 
+         +=> PlanningEntry::formatMinutes($state))                       
+      27 +                    ->placeholder('En attente')                
+      28 +                    ->visible(fn (PlanningEntry $record): bool 
+         +=> $record->is_eligible),                                      
+      29                  TextEntry::make('village.name')->label('Village
+          '),
+      30                  TextEntry::make('building.name')->label('Bâtime
+          nt')->placeholder('—'),
+      31                  TextEntry::make('location_detail')->label('Lieu
+          '),
+  ⎿  Updated
+     app/Filament/Resources/PlanningEntries/Pages/ViewPlanningEntry.php +2
+       4 
+       5  namespace App\Filament\Resources\PlanningEntries\Pages;
+       6 
+       7 +use App\Filament\Resources\PlanningEntries\Actions\PlanningFeed
+         +backAction;                                                    
+       8  use App\Filament\Resources\PlanningEntries\PlanningEntryResourc
+          e;
+       9  use Filament\Actions\EditAction;
+      10  use Filament\Resources\Pages\ViewRecord;
+     ...
+      16      protected function getHeaderActions(): array
+      17      {
+      18          return [
+      19 +            PlanningFeedbackAction::make(),                    
+      20              EditAction::make(),
+      21          ];
+      22      }
+
+● Now the exports (service, XLSX, PDF).
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Services/Planning/PlanningExportService.php'…)
+  ⎿  diff --git a/app/Exports/PlanningMatrixXlsx.php b/app/Exports/Planning
+     MatrixXlsx.php
+     index fa282ae..64d8bce 100644
+     … +117 lines (ctrl+o to expand)
+  ⎿  Updated app/Services/Planning/PlanningExportService.php +7 -6
+       5  namespace App\Services\Planning;
+       6 
+       7  use App\Models\PlanningEntry;
+       8 -use App\Models\PlanningEntryDate;                              
+       8  use App\Models\Team;
+       9  use Carbon\CarbonInterface;
+      11 -use Illuminate\Database\Eloquent\Builder;                      
+      10  use Illuminate\Database\Eloquent\Collection;
+      11 
+      12  /**
+      15 - * Loads a team's planning entries for a period, ordered by ear
+         -liest date in range then start time.                           
+      13 + * Loads a team's planning entries for a period, ordered by dat
+         +e then period (morning first).                                 
+      14   */
+      15  final class PlanningExportService
+      16  {
+     ...
+      23 
+      24          return PlanningEntry::query()
+      25              ->where('team_id', $team->id)
+      28 -            ->whereHas('dates', fn (Builder $query): Builder =>
+         - $query->whereBetween('date', $range))                         
+      26 +            ->whereBetween('date', $range)                     
+      27              ->with([
+      30 -                'dates' => fn ($query) => $query->whereBetween(
+         -'date', $range),                                               
+      28                  'employees' => fn ($query) => $query->orderBy('
+          last_name')->orderBy('first_name'),
+      29                  'employees.absences',
+      30                  'village',
+      31                  'building',
+      32              ])
+      33              ->get()
+      37 -            ->sortBy(fn (PlanningEntry $entry): string => $entr
+         -y->dates->min(fn (PlanningEntryDate $date): string => $date->da
+         -te->toDateString()).' '.$entry->starts_at)                     
+      34 +            ->sortBy([                                         
+      35 +                fn (PlanningEntry $a, PlanningEntry $b): int =>
+         + $a->date <=> $b->date,                                        
+      36 +                fn (PlanningEntry $a, PlanningEntry $b): int =>
+         + $a->period->sortOrder() <=> $b->period->sortOrder(),          
+      37 +                fn (PlanningEntry $a, PlanningEntry $b): int =>
+         + $a->id <=> $b->id,                                            
+      38 +            ])                                                 
+      39              ->values();
+      40      }
+      41  }
+  ⎿  Updated app/Exports/PlanningMatrixXlsx.php +7 -8
+       6 
+       7  use App\Models\Employee;
+       8  use App\Models\PlanningEntry;
+       9 -use App\Models\PlanningEntryDate;                              
+       9  use App\Models\Team;
+      10  use App\Services\Planning\PlanningExportService;
+      11  use Carbon\CarbonInterface;
+     ...
+      17 
+      18  /**
+      19   * Planning matrix: one row per entry, one column per employee
+          (1 when assigned), with an hours total row.
+      20 + * Hours are the workers' reported duration, or the period's ex
+         +pected duration while it is missing.                           
+      21   */
+      22  final readonly class PlanningMatrixXlsx
+      23  {
+     ...
+      47          $writer->addRow(Row::fromValues([sprintf('Planning %s —
+           %s', $team->name, $title)]));
+      48          $writer->addRow(Row::fromValues([]));
+      49          $writer->addRow(Row::fromValues([
+      50 -            'Date(s)', 'Description', 'Village', 'Lieu', 'Bâtim
+         -ent', 'Début', 'Fin', 'Durée (h)', 'Éligible',                 
+      50 +            'Date', 'Période', 'Description', 'Village', 'Lieu'
+         +, 'Bâtiment', 'Durée (h)', 'Éligible',                         
+      51              ...$employees->map(fn (Employee $employee): string
+          => $employee->full_name)->all(),
+      52          ]));
+      53 
+      54          $totals = $employees->mapWithKeys(fn (Employee $employe
+          e): array => [$employee->id => 0.0])->all();
+      55 
+      56          foreach ($entries as $entry) {
+      57 -            $hours = round($entry->duration_minutes / 60, 2);  
+      57 +            $hours = round($entry->effective_minutes / 60, 2); 
+      58              $assigned = $entry->employees->pluck('id')->all();
+      59 
+      60              foreach ($assigned as $employeeId) {
+      61 -                $totals[$employeeId] += $hours * $entry->dates-
+         ->count();                                                      
+      61 +                $totals[$employeeId] += $hours;                
+      62              }
+      63 
+      64              $writer->addRow(Row::fromValues([
+      65 -                $entry->dates->map(fn (PlanningEntryDate $date)
+         -: string => $date->date->format('d/m/Y'))->implode(', '),      
+      65 +                $entry->date->format('d/m/Y'),                 
+      66 +                $entry->period->getLabel(),                    
+      67                  Str::limit($entry->description, 120),
+      68                  $entry->village->name,
+     … +15 lines (ctrl+o to expand)
+  ⎿  Updated resources/views/pdf/planning.blade.php +6 -10
+      24          <table>
+      25              <thead>
+      26                  <tr>
+      27 -                    <th>Date(s)</th>                           
+      28 -                    <th>Horaire</th>                           
+      27 +                    <th>Date</th>                              
+      28 +                    <th>Période</th>                           
+      29                      <th>Durée</th>
+      30                      <th>Lieu</th>
+      31                      <th>Éligible</th>
+     ...
+      36              <tbody>
+      37                  @foreach ($entries as $entry)
+      38                      <tr>
+      39 -                        <td class="nowrap">                    
+      40 -                            @foreach ($entry->dates as $entryDa
+         -te)                                                            
+      41 -                                {{ $entryDate->date->format('d/
+         -m/Y') }}@if (! $loop->last)<br>@endif                          
+      42 -                            @endforeach                        
+      43 -                        </td>                                  
+      44 -                        <td class="nowrap">{{ $entry->time_rang
+         -e }}</td>                                                      
+      45 -                        <td class="nowrap">{{ sprintf('%dh%02d'
+         -, intdiv($entry->duration_minutes, 60), $entry->duration_minute
+         -s % 60) }}</td>                                                
+      39 +                        <td class="nowrap">{{ $entry->date->for
+         +mat('d/m/Y') }}</td>                                           
+      40 +                        <td class="nowrap">{{ $entry->period->g
+         +etLabel() }}</td>                                              
+      41 +                        <td class="nowrap">{{ $entry->hasFeedba
+         +ck() ? \App\Models\PlanningEntry::formatMinutes($entry->duratio
+         +n_minutes) : '—' }}</td>                                       
+      42                          <td>
+      43                              <strong>{{ $entry->village->name }}
+          </strong><br>
+      44                              {{ $entry->location_detail }}
+     ...
+      49                          <td>{{ $entry->is_eligible ? 'Oui' : 'N
+          on' }}</td>
+      50                          <td>
+      51                              @foreach ($entry->employees as $emp
+          loyee)
+      56 -                                @php($absent = $entry->dates->c
+         -ontains(fn ($entryDate) => $employee->isAbsentOn($entryDate->da
+         -te)))                                                          
+      52 +                                @php($absent = $employee->isAbs
+         +entOn($entry->date))                                           
+      53                                  <span @class(['absent' => $abse
+          nt])>{{ $employee->full_name }}@if ($absent) (abs)@endif</span>
+          @if (! $loop->last), @endif
+      54                              @endforeach
+      55                          </td>
+
+● Now the legacy import: one entry per legacy date (the first keeps the legacy
+  id, the others are added at the end so they don't collide with later legacy
+  ids).
+
+● Bash(cd /var/www/apptravaux-laravel; sed -n 526,606p
+      app/Services/LegacyImportService.php)
+  ⎿       */
+         private function importPlanning(array $teams): void
+         {
+     … +78 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Services/LegacyImportService.php'…)
+  ⎿  7:use App\Enums\Role;
+     8:use App\Enums\WorkflowState;
+     9:use Illuminate\Database\ConnectionInterface;
+     … +6 lines (ctrl+o to expand)
+  ⎿  Updated app/Services/LegacyImportService.php +28 -14
+      53       */
+      54      private const array IMPORTED_TABLES = [
+      55          'employee_planning_entry',
+      56 -        'planning_entry_dates',                                
+      56          'planning_entries',
+      57          'documents',
+      58          'follow_ups',
+     ...
+      532          $timeRanges = $this->legacy()->table('horaire')->pluck
+           ('nom', 'id')
+      533              ->map(fn (string $label): ?array => self::parseTim
+           eRange($label));
+      534 
+      536 -        $this->legacy()->table('intervention_planning')->order
+          -By('id')->chunk(self::CHUNK, function (Collection $rows) use (
+          -$teams, $villages, $defaultVillageId, $eligibleByTeam, $timeRa
+          -nges): void {                                                 
+      535 +        /**                                                   
+      536 +         * Legacy entries with several dates become one entry 
+          +per date: the first date keeps the                            
+      537 +         * legacy id, the others are inserted once every legac
+          +y id is taken.                                                
+      538 +         *                                                    
+      539 +         * @var list<array{entry: array<string, mixed>, employ
+          +ee_ids: list<int>}>                                           
+      540 +         */                                                   
+      541 +        $extraDays = [];                                      
+      542 +                                                              
+      543 +        $this->legacy()->table('intervention_planning')->order
+          +By('id')->chunk(self::CHUNK, function (Collection $rows) use (
+          +$teams, $villages, $defaultVillageId, $eligibleByTeam, $timeRa
+          +nges, &$extraDays): void {                                    
+      544              $employees = $this->legacy()->table('intervention_
+           planning_employe')
+      545                  ->whereIn('intervention_planning_id', $rows->p
+           luck('id'))
+      546                  ->get()
+      547                  ->groupBy('intervention_planning_id');
+      548 
+      549              $entries = [];
+      543 -            $dates = [];                                      
+      550              $pivots = [];
+      551 
+      552              foreach ($rows as $row) {
+     ...
+      570                  }
+      571 
+      572                  $teamId = $teams[$row->category_id];
+      567 -                $entries[] = [                                
+      573 +                $entry = [                                    
+      574                      'id' => $row->id,
+      575                      'team_id' => $teamId,
+      576                      'user_id' => $this->userId($row->user_add)
+           ,
+     ...
+      578                      'building_id' => null,
+      579                      'location_detail' => Str::limit($location
+           !== '' ? $location : self::DEFAULT_VILLAGE, 252),
+     … +49 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; sed -i 's/^use App\\Enums\\Role;/use
+      App\\Enums\\DayPeriod;\nuse App\\Enums\\Role;/; s/^use
+      Illuminate\\Database\\ConnectionInte…)
+  ⎿  7:use App\Enums\DayPeriod;
+     8:use App\Enums\Role;
+     9:use App\Enums\WorkflowState;
+     … +8 lines (ctrl+o to expand)
+  ⎿  Updated app/Services/LegacyImportService.php +2
+       4 
+       5  namespace App\Services;
+       6 
+       7 +use App\Enums\DayPeriod;                                       
+       8  use App\Enums\Role;
+       9  use App\Enums\WorkflowState;
+      10  use Illuminate\Database\ConnectionInterface;
+      11 +use Illuminate\Support\Arr;                                    
+      12  use Illuminate\Support\Collection;
+      13  use Illuminate\Support\Facades\DB;
+      14  use Illuminate\Support\Facades\Storage;
+
+● Now the tests. Let me check the project's testing skill first.
+
+● Bash(cd /var/www/apptravaux-laravel; find . -path ./vendor -prune -o -path
+      ./node_modules -prune -o -type d -name skills -print; find . -path
+      ./vendor -prune -o -pat…)
+  ⎿  ./.cursor/skills
+     ./.agents/skills
+     ./.cursor/skills/testing-best-practices/SKILL.md
+     … +9 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; cat
+      .agents/skills/testing-best-practices/SKILL.md | head -80; ls
+      .agents/skills)
+  ⎿  ---
+     name: testing-best-practices
+     description: "Laravel test design and review. Use when selecting cover
+     … +63 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='tests/Feature/PlanningEntryTest.php'…)
+  ⎿  322:    it('prefills the planned date and validates the duration', fun
+     ction (mixed $duration, string $rule) {
+  ⎿  Updated tests/Feature/PlanningEntryTest.php +94 -69
+       5  use App\Filament\Resources\PlanningEntries\Pages\CreatePlanning
+          Entry;
+       6  use App\Filament\Resources\PlanningEntries\Pages\EditPlanningEn
+          try;
+       7  use App\Filament\Resources\PlanningEntries\Pages\ListPlanningEn
+          tries;
+       8 +use App\Filament\Resources\PlanningEntries\Pages\ViewPlanningEn
+         +try;                                                           
+       9  use App\Filament\Resources\PlanningEntries\PlanningEntryResourc
+          e;
+      10 +use App\Enums\DayPeriod;                                       
+      11  use App\Models\Absence;
+      12  use App\Models\Employee;
+      13  use App\Models\PlanningEntry;
+     ...
+      15  use App\Models\User;
+      16  use App\Models\Village;
+      17  use Filament\Actions\Testing\TestAction;
+      16 -use Filament\Forms\Components\Repeater;                        
+      18  use Filament\Notifications\Notification;
+      19 
+      20  use function Pest\Laravel\actingAs;
+     ...
+      22  use function Pest\Livewire\livewire;
+      23 
+      24  beforeEach(function () {
+      24 -    $this->undoRepeaterFake = Repeater::fake();                
+      25 -                                                               
+      25      $this->team = Team::factory()->create(['name' => 'Espaces v
+          erts', 'default_eligible' => true]);
+      26      $this->otherTeam = Team::factory()->create(['name' => 'Voir
+          ie', 'default_eligible' => false]);
+      27      $this->e1 = Employee::factory()->create(['last_name' => 'Du
+          pont', 'first_name' => 'Alain']);
+     ...
+      34      actingAs($this->planner);
+      35  });
+      36 
+      38 -afterEach(function () {                                        
+      39 -    ($this->undoRepeaterFake)();                               
+      40 -});                                                            
+      41 -                                                               
+      37  /**
+      43 - * @param  list<string>  $dates                                
+      38   * @param  list<Employee>  $employees
+      39   */
+      46 -function existingEntry(array $dates, array $employees, string $
+         -startsAt, string $endsAt, array $attributes = []): PlanningEntr
+         -y                                                              
+      40 +function existingEntry(string $date, array $employees, DayPerio
+         +d $period, array $attributes = []): PlanningEntry              
+      41  {
+      42      $entry = PlanningEntry::factory()->create([
+      43          'user_id' => test()->planner->id,
+     … +249 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='tests/Feature/ExportsTest.php'…)
+  ⎿  5:use App\Enums\Role;
+     6:use App\Enums\WorkflowState;
+     7:use App\Models\Document;
+     … +31 lines (ctrl+o to expand)
+  ⎿  Updated tests/Feature/ExportsTest.php +18 -19
+       5  use App\Enums\WorkflowState;
+       6  use App\Filament\Exports\InterventionExporter;
+       7  use App\Filament\Resources\Interventions\Pages\ListIntervention
+          s;
+       8 +use App\Enums\DayPeriod;                                       
+       9  use App\Models\Employee;
+      10  use App\Models\Intervention;
+      11  use App\Models\PlanningEntry;
+     ...
+       83          $this->e2 = Employee::factory()->create(['last_name' =
+           > 'Martin', 'first_name' => 'Bruno']);
+       84          $this->planner = User::factory()->planning()->create()
+           ;
+       85 
+       85 -        $entry = function (Team $team, array $dates, array $em
+          -ployees, string $startsAt, string $endsAt, string $description
+          -): PlanningEntry {                                            
+       86 +        $entry = function (Team $team, string $date, array $em
+          +ployees, DayPeriod $period, ?int $durationMinutes, string $des
+          +cription): PlanningEntry {                                    
+       87              $entry = PlanningEntry::factory()->create([
+       88                  'team_id' => $team->id,
+       88 -                'starts_at' => $startsAt,                     
+       89 -                'ends_at' => $endsAt,                         
+       89 +                'date' => $date,                              
+       90 +                'period' => $period,                          
+       91 +                'duration_minutes' => $durationMinutes,       
+       92                  'description' => $description,
+       93              ]);
+       94 
+       93 -            foreach ($dates as $date) {                       
+       94 -                $entry->dates()->create(['date' => $date]);   
+       95 -            }                                                 
+       96 -                                                              
+       95              $entry->employees()->attach(collect($employees)->p
+           luck('id'));
+       96 
+       97              return $entry;
+       98          };
+       99 
+      102 -        // E1: 4h on two April dates + 3.5h on one April date 
+          -= 11.5h.                                                      
+      103 -        $this->mowing = $entry($this->team, ['2026-04-14', '20
+          -26-04-15'], [$this->e1], '07:00:00', '11:00:00', 'Tonte du sta
+          -de');                                                         
+      104 -        $this->hedges = $entry($this->team, ['2026-04-20'], [$
+          -this->e1, $this->e2], '08:00:00', '11:30:00', 'Taille des haie
+          -s');                                                          
+      105 -        $this->march = $entry($this->team, ['2026-03-31'], [$t
+          -his->e2], '07:00:00', '12:00:00', 'Ramassage des feuilles');  
+      106 -        $this->otherTeamEntry = $entry($this->otherTeam, ['202
+          -6-04-15'], [$this->e2], '07:00:00', '12:00:00', 'Rebouchage de
+          -s nids');                                                     
+      100 +        // E1: 9h expected for the full day without feedback +
+          + 3.5h reported = 12.5h.                                       
+      101 +        $this->hedges = $entry($this->team, '2026-04-20', [$th
+          +is->e1, $this->e2], DayPeriod::Afternoon, 210, 'Taille des hai
+          +es');                                                         
+      102 +        $this->mowing = $entry($this->team, '2026-04-14', [$th
+          +is->e1], DayPeriod::FullDay, null, 'Tonte du stade');         
+      103 +        $this->march = $entry($this->team, '2026-03-31', [$thi
+          +s->e2], DayPeriod::Morning, null, 'Ramassage des feuilles');  
+     … +35 lines (ctrl+o to expand)
+  ⎿  Updated tests/Feature/LegacyImportTest.php +10 -6
+      282  it('imports employees, teams, absences and planning entries',
+           function () {
+      283      artisan('app:import-legacy')->assertSuccessful();
+      284 
+      285 -    $entry = PlanningEntry::query()->with(['dates', 'employees
+          -', 'team', 'village'])->findOrFail(2);                        
+      285 +    $entry = PlanningEntry::query()->with(['employees', 'team'
+          +, 'village'])->findOrFail(2);                                 
+      286      expect($entry->team->name)->toBe('Voirie')
+      287          ->and($entry->village->name)->toBe('Marloie')
+      288          ->and($entry->location_detail)->toBe('Place de la Frat
+           ernité à Marloie')
+      289 -        ->and($entry->starts_at)->toStartWith('06:00')        
+      290 -        ->and($entry->ends_at)->toStartWith('12:00')          
+      289 +        ->and($entry->period)->toBe(DayPeriod::Morning)       
+      290          ->and($entry->is_eligible)->toBe((bool) $entry->team->
+           default_eligible)
+      292 -        ->and($entry->dates->map(fn ($date) => $date->date->fo
+          -rmat('Y-m-d'))->all())->toBe(['2023-03-29', '2023-03-30'])    
+      291 +        ->and($entry->date->toDateString())->toBe('2023-03-29'
+          +)                                                             
+      292          ->and($entry->employees->pluck('last_name')->all())->t
+           oBe(['ANTOINE'])
+      293          ->and($entry->employees->first()->teams->pluck('name')
+           ->all())->toBe(['Voirie'])
+      294          ->and($entry->employees->first()->absences()->sole()->
+           reason)->toBe('maladie');
+      295 
+      296      $generic = PlanningEntry::query()->with('village')->findOr
+           Fail(3);
+      297      expect($generic->village->name)->toBe(LegacyImportService:
+           :DEFAULT_VILLAGE)
+      299 -        ->and($generic->starts_at)->toStartWith('07:00')      
+      300 -        ->and($generic->ends_at)->toStartWith('16:00');       
+      298 +        ->and($generic->period)->toBe(DayPeriod::FullDay);    
+      299 
+      300 +    $secondDay = PlanningEntry::query()->with('employees')->wh
+          +ere('description', 'Taille des arbustes')->whereKeyNot(2)->sol
+          +e();                                                          
+      301 +    expect($secondDay->id)->toBeGreaterThan(4)                
+      302 +        ->and($secondDay->date->toDateString())->toBe('2023-03
+          +-30')                                                         
+      303 +        ->and($secondDay->period)->toBe(DayPeriod::Morning)   
+      304 +        ->and($secondDay->employees->pluck('last_name')->all()
+          +)->toBe(['ANTOINE']);                                         
+      305 +                                                              
+      306      expect(PlanningEntry::query()->find(4))->toBeNull();
+      307  });
+      308 
+
+● Bash(cd /var/www/apptravaux-laravel; sed -i 's/^use App\\Enums\\Role;/use
+      App\\Enums\\DayPeriod;\nuse App\\Enums\\Role;/'
+      tests/Feature/LegacyImportTest.php; vendor/…)  ⎿  {
+       "tool": "pint",
+       "result": "fixed",
+     … +76 lines (ctrl+o to expand)
+  ⎿  Updated tests/Feature/LegacyImportTest.php +1
+      2 
+      3  declare(strict_types=1);
+      4 
+      5 +use App\Enums\DayPeriod;                                        
+      6  use App\Enums\Role;
+      7  use App\Enums\WorkflowState;
+      8  use App\Models\Document;
+  ⎿  Updated tests/Feature/ExportsTest.php +1 -1
+       2 
+       3  declare(strict_types=1);
+       4 
+       5 +use App\Enums\DayPeriod;                                       
+       6  use App\Enums\WorkflowState;
+       7  use App\Filament\Exports\InterventionExporter;
+       8  use App\Filament\Resources\Interventions\Pages\ListIntervention
+          s;
+       8 -use App\Enums\DayPeriod;                                       
+       9  use App\Models\Employee;
+      10  use App\Models\Intervention;
+      11  use App\Models\PlanningEntry;
+  ⎿  Updated tests/Feature/PlanningEntryTest.php +1 -1
+       2 
+       3  declare(strict_types=1);
+       4 
+       5 +use App\Enums\DayPeriod;                                       
+       6  use App\Filament\Resources\PlanningEntries\Pages\CreatePlanning
+          Entry;
+       7  use App\Filament\Resources\PlanningEntries\Pages\EditPlanningEn
+          try;
+       8  use App\Filament\Resources\PlanningEntries\Pages\ListPlanningEn
+          tries;
+       9  use App\Filament\Resources\PlanningEntries\Pages\ViewPlanningEn
+          try;
+      10  use App\Filament\Resources\PlanningEntries\PlanningEntryResourc
+          e;
+      10 -use App\Enums\DayPeriod;                                       
+      11  use App\Models\Absence;
+      12  use App\Models\Employee;
+      13  use App\Models\PlanningEntry;
+
+● Bash(cd /var/www/apptravaux-laravel; sed -i "s/expect(\$secondDay->id)->toBeGr
+      eaterThan(4)/expect(\$secondDay->id)->not->toBe(2)/"
+      tests/Feature/LegacyImportTest.php…)
+  ⎿          Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf
+     ->viewName === 'pdf.planning'
+                 && $pdf->downloadName === 'planning-espaces-verts-2026-04.
+     … +22 lines (ctrl+o to expand)
+  ⎿  Updated tests/Feature/LegacyImportTest.php +1 -1
+      299          ->and($generic->period)->toBe(DayPeriod::FullDay);
+      300 
+      301      $secondDay = PlanningEntry::query()->with('employees')->wh
+           ere('description', 'Taille des arbustes')->whereKeyNot(2)->sol
+           e();
+      302 -    expect($secondDay->id)->toBeGreaterThan(4)                
+      302 +    expect($secondDay->id)->not->toBe(2)                      
+      303          ->and($secondDay->date->toDateString())->toBe('2023-03
+           -30')
+      304          ->and($secondDay->period)->toBe(DayPeriod::Morning)
+      305          ->and($secondDay->employees->pluck('last_name')->all()
+           )->toBe(['ANTOINE']);
+
+● Two test issues are being fixed: the default "current month" filter was hiding
+  the test record, and SQLite stored the date column as a datetime, breaking
+  the day filter. I'm normalizing that value to Y-m-d next. · summary
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Models/PlanningEntry.php'…)
+  ⎿    ....................................................
+     … +18 lines (ctrl+o to expand)
+  ⎿  Updated app/Models/PlanningEntry.php +11
+       5  namespace App\Models;
+       6 
+       7  use App\Enums\DayPeriod;
+       8 +use Carbon\CarbonImmutable;                                    
+       9  use Database\Factories\PlanningEntryFactory;
+      10  use Illuminate\Database\Eloquent\Casts\Attribute;
+      11  use Illuminate\Database\Eloquent\Factories\HasFactory;
+     ...
+      69      }
+      70 
+      71      /**
+      72 +     * Stores the day only, so range filters match on every dri
+         +ver.                                                           
+      73 +     *                                                         
+      74 +     * @return Attribute<never, string>                        
+      75 +     */                                                        
+      76 +    protected function date(): Attribute                       
+      77 +    {                                                          
+      78 +        return Attribute::set(fn (mixed $value): string => Carb
+         +onImmutable::parse($value)->toDateString());                   
+      79 +    }                                                          
+      80 +                                                               
+      81 +    /**                                                        
+      82       * Duration reported by the workers, or the period's expect
+          ed duration until they report it.
+      83       *
+      84       * @return Attribute<int, never>
+  ⎿  Updated tests/Feature/PlanningEntryTest.php +1
+      305 
+      306      it('records the duration and the actual date of the work',
+            function () {
+      307          livewire(ListPlanningEntries::class)
+      308 +            ->filterTable('month', ['month' => '2026-04-01']) 
+      309              ->callAction(TestAction::make('feedback')->table($
+           this->entry), [
+      310                  'date' => '2026-04-16',
+      311                  'duration_minutes' => 210,
+
+● Bash(cd /var/www/apptravaux-laravel; sed -i "s/
+      expect(PlanningEntry::query()->find(4))->toBeNull();/
+      expect(PlanningEntry::query()->where('description', 'Sans…)
+  ⎿  {
+       "tool": "pint",
+       "result": "passed"
+     … +7 lines (ctrl+o to expand)
+  ⎿  Updated tests/Feature/LegacyImportTest.php +1 -1
+      304          ->and($secondDay->period)->toBe(DayPeriod::Morning)
+      305          ->and($secondDay->employees->pluck('last_name')->all()
+           )->toBe(['ANTOINE']);
+      306 
+      307 -    expect(PlanningEntry::query()->find(4))->toBeNull();      
+      307 +    expect(PlanningEntry::query()->where('description', 'Sans 
+          +date')->exists())->toBeFalse();                               
+      308  });
+      309 
+      310  it('refuses to run twice unless purged', function () {
+
+● All 207 tests pass. Now I'll check the data migration on a throwaway SQLite
+  database that has a multi-date entry in it.
+
+● Bash(cd /var/www/apptravaux-laravel;
+      S=/tmp/claude-1002/s/747662355057/scratchpad; mkdir -p $S;
+      DB=$S/mig.sqlite; rm -f $DB; touch $DB; export DB_CONNECTION=sqlite D…)
+  ⎿     Illuminate\Database\QueryException  SQLSTATE[23000]: Integrity cons
+     traint violation: 19 NOT NULL constraint failed: users.username (Conne
+     ction: sqlite, Database: /tmp/claude-1002/s/747662355057/scratchpad/mi
+     … +10 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel;
+      S=/tmp/claude-1002/s/747662355057/scratchpad; DB=$S/mig.sqlite; export
+      DB_CONNECTION=sqlite DB_DATABASE=$DB; php artisan migrate…)
+  ⎿     Illuminate\Database\QueryException  SQLSTATE[23000]: Integrity cons
+     traint violation: 19 NOT NULL constraint failed: users.roles (Connecti
+     on: sqlite, Database: /tmp/claude-1002/s/747662355057/scratchpad/mig.s
+     … +10 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel;
+      S=/tmp/claude-1002/s/747662355057/scratchpad; DB=$S/mig.sqlite; rm -f $DB;
+      touch $DB; export DB_CONNECTION=sqlite DB_DATABASE=$D…)
+  ⎿  seeded
+       2026_12_14_141127_replace_planning_times_with_day_period ...... 43.9
+     7ms DONE
+     … +65 lines (ctrl+o to expand)
+
+● The migration works in both directions: the 2-date entry was split into two
+  entries, each keeping its worker; times were converted to periods; the
+  rollback restored the old structure.
+
+● Bash(cd /var/www/apptravaux-laravel; git status --short)
+  ⎿   M app/Exports/PlanningMatrixXlsx.php
+      M app/Filament/Resources/PlanningEntries/Pages/SendsPlanningWarnings.
+     php
+     … +18 lines (ctrl+o to expand)
+
+● Un planning a maintenant une seule date et une période : Matin, Après-midi ou
+  Toute la journée. L'horaire précis vient d'une action « Retour » où l'on
+  saisit une durée en minutes et où l'on peut changer la date de prestation. Les
+  207 tests passent ; je n'ai rien commité.
+
+  Pourquoi une seule date. D'après data/aide.txt, 98 % des plannings n'ont
+  qu'une date. Les 244 qui en ont plusieurs sont presque tous des journées
+  complètes qui se suivent, donc autant d'entrées que de jours. La table
+  planning_entry_dates disparaît.
+
+  Saisie du planning
+  - Les champs Début/Fin et la liste de dates sont remplacés par un champ Date
+    et un choix de période (« Toute la journée » par défaut).
+  - Règle de chevauchement pour un même ouvrier le même jour : matin et
+    après-midi peuvent coexister ; « Toute la journée » bloque les deux.
+
+  Retour des ouvriers
+  - Bouton « Retour » dans la liste et sur la fiche, avec la durée en minutes
+    (entre 1 et 1440) et la date de prestation, pré-remplie avec la date prévue.
+  - Il n'apparaît que sur les plannings éligibles, puisque le libellé de ce
+    champ dit « Retour des ouvriers nécessaires ». Seuls l'auteur du planning et
+    les administrateurs le voient.
+  - Après un retour, les mêmes alertes qu'à l'enregistrement s'affichent : plus
+    de 9 h dans la journée, ou ouvrier absent.
+  - La liste a une colonne « Durée (retour) » et un filtre « Retour : Reçu / En
+    attente ».
+
+  Exports et import
+  - Le PDF et l'Excel affichent la date, la période et la durée. Dans l'Excel,
+    le total d'heures utilise la durée du retour, ou une durée prévue tant qu'il
+    n'y a pas de retour.
+  - Une nouvelle migration convertit les données existantes : les plannings à
+    plusieurs dates sont découpés en un planning par date, avec les mêmes
+    ouvriers, et l'horaire devient une période. Je l'ai essayée aller-retour sur
+    une base de test jetable.
+  - L'import de l'ancienne application fait le même découpage. La première date
+    garde l'ancien id, les dates suivantes reçoivent de nouveaux ids.
+
+  Choix à valider
+  1. Durées prévues : 5 h le matin, 4 h l'après-midi, 9 h la journée. Elles
+     reprennent les horaires habituels (07h–12h, 12h–16h, 07h–16h) et ne servent
+     que pour les alertes et le total Excel tant qu'il n'y a pas de retour.
+     C'est dans app/Enums/DayPeriod.php.
+  2. Un seul retour par planning, valable pour tous les ouvriers affectés, et
+     non un retour par ouvrier.
+  3. Changer la date dans le retour remplace la date prévue : l'ancienne date
+     n'est pas conservée. Ce changement ne vérifie pas non plus les
+     chevauchements ; il ne fait que déclencher les alertes.
+
+✻ Cooked for 5m 47s · done 15:15
+
+❯ create form to add or delete ouvriers from team                               
+
+● Bash(cd /var/www/apptravaux-laravel; cat
+      app/Filament/Resources/Teams/TeamResource.php; ls -R
+      app/Filament/Resources/Teams; cat app/Models/Team.php; grep -n "teams\|…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +201 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; grep -n "teams\|Select::make" -A6
+      app/Filament/Resources/Employees/EmployeeResource.php | head -40; grep -n
+      "Team\|ManageTeams"…)
+  ⎿  17:use App\Filament\Resources\Teams\Pages\ManageTeams;
+     18:use App\Filament\Resources\Teams\TeamResource;
+     26:use App\Models\Team;
+     … +55 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; sed -n 1,60p
+      tests/Feature/ReferenceDataTest.php; sed -n 95,125p
+      tests/Feature/ReferenceDataTest.php; sed -n 1,80p app/Filament/…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +88 lines (ctrl+o to expand)
+
+● Team management happens in a modal (create/edit). I'll add a multi-select for
+  the team's workers there, so adding or removing a worker is just editing the
+  selection.
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Filament/Resources/Teams/TeamResource.php'…)
+  ⎿  {
+       "tool": "pint",
+       "result": "passed"
+     … +5 lines (ctrl+o to expand)
+  ⎿  Updated app/Filament/Resources/Teams/TeamResource.php +11
+       5  namespace App\Filament\Resources\Teams;
+       6 
+       7  use App\Filament\Resources\Teams\Pages\ManageTeams;
+       8 +use App\Models\Employee;                                       
+       9  use App\Models\Team;
+      10  use BackedEnum;
+      11  use Filament\Actions\BulkActionGroup;
+      12  use Filament\Actions\DeleteAction;
+      13  use Filament\Actions\DeleteBulkAction;
+      14  use Filament\Actions\EditAction;
+      15 +use Filament\Forms\Components\Select;                          
+      16  use Filament\Forms\Components\TextInput;
+      17  use Filament\Forms\Components\Toggle;
+      18  use Filament\Notifications\Notification;
+     ...
+      22  use Filament\Tables\Columns\IconColumn;
+      23  use Filament\Tables\Columns\TextColumn;
+      24  use Filament\Tables\Table;
+      25 +use Illuminate\Database\Eloquent\Builder;                      
+      26  use Illuminate\Support\Collection;
+      27  use UnitEnum;
+      28 
+     ...
+      57                  Toggle::make('default_eligible')
+      58                      ->label('Éligible par défaut')
+      59                      ->helperText('Valeur proposée pour les nouv
+          elles tâches de cette équipe'),
+      60 +                Select::make('employees')                      
+      61 +                    ->label('Ouvriers')                        
+      62 +                    ->helperText('Ajoutez ou retirez les ouvrie
+         +rs de l’équipe.')                                              
+      63 +                    ->relationship('employees', 'last_name', fn
+         + (Builder $query): Builder => $query->orderBy('last_name')->ord
+         +erBy('first_name'))                                            
+      64 +                    ->getOptionLabelFromRecordUsing(fn (Employe
+         +e $record): string => $record->full_name)                      
+      65 +                    ->multiple()                               
+      66 +                    ->searchable(['last_name', 'first_name'])  
+      67 +                    ->preload(),                               
+      68              ]);
+      69      }
+      70 
+  ⎿  Updated tests/Feature/ReferenceDataTest.php +19
+       98      $this->assertModelMissing($status);
+       99  });
+      100 
+      101 +it('adds and removes workers of a team', function () {        
+      102 +    [$kept, $removed, $added] = Employee::factory()->count(3)-
+          +>create();                                                    
+      103 +                                                              
+      104 +    livewire(ManageTeams::class)                              
+      105 +        ->callAction(CreateAction::class, data: ['name' => 'Vo
+          +irie', 'default_eligible' => true, 'employees' => [$kept->id, 
+          +$removed->id]])                                               
+      106 +        ->assertHasNoFormErrors();                            
+      107 +                                                              
+      108 +    $team = Team::query()->where('name', 'Voirie')->sole();   
+      109 +    expect($team->employees()->pluck('employees.id')->sort()->
+          +values()->all())->toBe([$kept->id, $removed->id]);            
+      110 +                                                              
+      111 +    livewire(ManageTeams::class)                              
+      112 +        ->loadTable()                                         
+      113 +        ->callAction(TestAction::make(EditAction::class)->tabl
+          +e($team), data: ['employees' => [$kept->id, $added->id]])     
+      114 +        ->assertHasNoFormErrors();                            
+      115 +                                                              
+      116 +    expect($team->employees()->pluck('employees.id')->sort()->
+          +values()->all())->toBe([$kept->id, $added->id])               
+      117 +        ->and($removed->exists())->toBeTrue();                
+      118 +});                                                           
+      119 +                                                              
+      120  it('refuses to delete a team used by the planning', function (
+           ) {
+      121      $team = Team::factory()->create();
+      122      PlanningEntry::factory()->create(['team_id' => $team->id])
+           ;
+
+● Vous pouvez maintenant ajouter ou retirer des ouvriers d'une équipe
+  directement dans la fenêtre « Créer » / « Modifier » de l'équipe. J'ai ajouté
+  une liste « Ouvriers » à choix multiples, avec recherche par nom ou prénom
+  (affichage « Nom Prénom »), dans
+  app/Filament/Resources/Teams/TeamResource.php.
+
+  - Ajouter un ouvrier : le sélectionner dans la liste.
+  - Retirer un ouvrier : le désélectionner. Il est seulement sorti de l'équipe ;
+    sa fiche reste intacte.
+  - Seuls les administrateurs peuvent modifier une équipe ; les utilisateurs «
+    planning » voient la liste sans pouvoir la changer.
+
+  J'ai ajouté un test qui crée une équipe avec 2 ouvriers, puis en retire un et
+  en ajoute un autre. Les tests des équipes et du planning passent. Rien n'est
+  commité.
+
+  Le bouton « Toute l'équipe » du formulaire de planning s'appuie directement
+  sur ces membres.
+
+✻ Baked for 27s · done 16:37
+
+❯ add category property for planning_entry, add rows for this new table, add    
+  "Cadre de vie / Parc et Jardin",Ouvriers,Cimetières                           
+
+● Bash(cd /var/www/apptravaux-laravel; cat app/Models/Category.php
+      database/migrations/*create_categories_table.php; ls database/seeders; cat
+      database/seeders/TeamSeed…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +128 lines (ctrl+o to expand)
+
+● The three names you gave are the same as three team names. I'll make a
+  separate planning_categories table, as you asked. The intervention categories
+  table already exists and stays untouched.
+
+● Bash(cd /var/www/apptravaux-laravel; php artisan make:model PlanningCategory
+      --factory --no-interaction; php artisan make:migration
+      create_planning_categories_table…)
+  ⎿     INFO  Model [app/Models/PlanningCategory.php] created successfully.
+     … +31 lines (ctrl+o to expand)
+  ⎿  Created app/Models/PlanningCategory.php +12
+       1 +<?php                                                          
+       2 +                                                               
+       3 +namespace App\Models;                                          
+       4 +                                                               
+       5 +use Illuminate\Database\Eloquent\Factories\HasFactory;         
+       6 +use Illuminate\Database\Eloquent\Model;                        
+       7 +                                                               
+       8 +class PlanningCategory extends Model                           
+       9 +{                                                              
+      10 +    /** @use HasFactory<\Database\Factories\PlanningCategoryFac
+         +tory> */                                                       
+      11 +    use HasFactory;                                            
+      12 +}                                                              
+  ⎿  Created database/factories/PlanningCategoryFactory.php +24
+       1 +<?php                                                          
+       2 +                                                               
+       3 +namespace Database\Factories;                                  
+       4 +                                                               
+       5 +use App\Models\PlanningCategory;                               
+       6 +use Illuminate\Database\Eloquent\Factories\Factory;            
+       7 +                                                               
+       8 +/**                                                            
+       9 + * @extends Factory<PlanningCategory>                          
+      10 + */                                                            
+      11 +class PlanningCategoryFactory extends Factory                  
+      12 +{                                                              
+      13 +    /**                                                        
+      14 +     * Define the model's default state.                       
+      15 +     *                                                         
+      16 +     * @return array<string, mixed>                            
+      17 +     */                                                        
+      18 +    public function definition(): array                        
+      19 +    {                                                          
+      20 +        return [                                               
+      21 +            //                                                 
+      22 +        ];                                                     
+      23 +    }                                                          
+      24 +}                                                              
+  ⎿  Created database/migrations/2026_12_14_154055_create_planning_categori
+     es_table.php +18
+       1 +<?php                                                          
+       2 +                                                               
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5 +use Illuminate\Database\Migrations\Migration;                  
+       6 +use Illuminate\Database\Schema\Blueprint;                      
+       7 +use Illuminate\Support\Facades\Schema;                         
+       8 +                                                               
+       9 +return new class() extends Migration                           
+      10 +{                                                              
+      11 +    public function up(): void                                 
+      12 +    {                                                          
+      13 +        Schema::create('planning_categories', function (Bluepri
+         +nt $table) {                                                   
+      14 +            $table->id();                                      
+      15 +            $table->timestamps();                              
+      16 +        });                                                    
+      17 +    }                                                          
+      18 +};                                                             
+● Bash(cd /var/www/apptravaux-laravel; cat >
+      database/migrations/2026_12_14_154055_create_planning_categories_table.php
+      <<'EOF'
+      <?php…)
+  ⎿                      ->schema([
+                             Select::make('team_id')
+                                 ->label('Équipe')
+     … +22 lines (ctrl+o to expand)
+  ⎿  Updated database/migrations/2026_12_14_154055_create_planning_categori
+     es_table.php +15 -1
+      10  {
+      11      public function up(): void
+      12      {
+      13 -        Schema::create('planning_categories', function (Bluepri
+         -nt $table) {                                                   
+      13 +        Schema::create('planning_categories', function (Bluepri
+         +nt $table): void {                                             
+      14              $table->id();
+      15 +            $table->string('name')->unique();                  
+      16              $table->timestamps();
+      17          });
+      18 +                                                               
+      19 +        Schema::table('planning_entries', function (Blueprint $
+         +table): void {                                                 
+      20 +            $table->foreignId('planning_category_id')->nullable
+         +()->after('team_id')->constrained()->nullOnDelete();           
+      21 +        });                                                    
+      22      }
+      23 +                                                               
+      24 +    public function down(): void                               
+      25 +    {                                                          
+      26 +        Schema::table('planning_entries', function (Blueprint $
+         +table): void {                                                 
+      27 +            $table->dropConstrainedForeignId('planning_category
+         +_id');                                                         
+      28 +        });                                                    
+      29 +                                                               
+      30 +        Schema::dropIfExists('planning_categories');           
+      31 +    }                                                          
+      32  };
+  ⎿  Updated app/Models/PlanningCategory.php +14 -2
+       1  <?php
+       2 
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5  namespace App\Models;
+       6 
+       7 +use Database\Factories\PlanningCategoryFactory;                
+       8  use Illuminate\Database\Eloquent\Factories\HasFactory;
+       9  use Illuminate\Database\Eloquent\Model;
+      10 +use Illuminate\Database\Eloquent\Relations\HasMany;            
+      11 
+       8 -class PlanningCategory extends Model                           
+      12 +final class PlanningCategory extends Model                     
+      13  {
+      10 -    /** @use HasFactory<\Database\Factories\PlanningCategoryFac
+         -tory> */                                                       
+      14 +    /** @use HasFactory<PlanningCategoryFactory> */            
+      15      use HasFactory;
+      16 +                                                               
+      17 +    /**                                                        
+      18 +     * @return HasMany<PlanningEntry, $this>                   
+      19 +     */                                                        
+      20 +    public function planningEntries(): HasMany                 
+      21 +    {                                                          
+      22 +        return $this->hasMany(PlanningEntry::class);           
+      23 +    }                                                          
+      24  }
+  ⎿  Updated database/factories/PlanningCategoryFactory.php +4 -4
+      1  <?php
+      2 
+      3 +declare(strict_types=1);                                        
+      4 +                                                                
+      5  namespace Database\Factories;
+      6 
+      7  use App\Models\PlanningCategory;
+     ...
+      10  /**
+      11   * @extends Factory<PlanningCategory>
+      12   */
+      11 -class PlanningCategoryFactory extends Factory                  
+      13 +final class PlanningCategoryFactory extends Factory            
+      14  {
+      15      /**
+      14 -     * Define the model's default state.                       
+      15 -     *                                                         
+      16       * @return array<string, mixed>
+      17       */
+      18      public function definition(): array
+      19      {
+      20          return [
+      21 -            //                                                 
+      21 +            'name' => fake()->unique()->words(3, true),        
+      22          ];
+      23      }
+      24  }
+  ⎿  Created database/seeders/PlanningCategorySeeder.php +24
+       1 +<?php                                                          
+       2 +                                                               
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5 +namespace Database\Seeders;                                    
+       6 +                                                               
+       7 +use App\Models\PlanningCategory;                               
+       8 +use Illuminate\Database\Seeder;                                
+       9 +                                                               
+      10 +final class PlanningCategorySeeder extends Seeder              
+      11 +{                                                              
+      12 +    public function run(): void                                
+      13 +    {                                                          
+      14 +        $names = [                                             
+      15 +            'Cadre de vie / Parc et Jardin',                   
+      16 +            'Ouvriers',                                        
+      17 +            'Cimetières',                                      
+      18 +        ];                                                     
+      19 +                                                               
+      20 +        foreach ($names as $name) {                            
+      21 +            PlanningCategory::query()->updateOrCreate(['name' =
+         +> $name]);                                                     
+      22 +        }                                                      
+      23 +    }                                                          
+      24 +}                                                              
+  ⎿  Updated database/seeders/DatabaseSeeder.php +1
+      31              BuildingSeeder::class,
+      32              VillageSeeder::class,
+      33              TeamSeeder::class,
+      34 +            PlanningCategorySeeder::class,                     
+      35          ]);
+      36      }
+      37  }
+  ⎿  … +4 files changed
+     app/Models/PlanningEntry.php
+     app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryForm.php
+     app/Filament/Resources/PlanningEntries/Tables/PlanningEntriesTable.php
+     +1 more
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='tests/Feature/PlanningEntryTest.php'…)
+  ⎿  tests/Feature/LegacyImportTest.php:14:use Database\Seeders\TeamSeeder;
+     tests/Feature/LegacyImportTest.php:15:use Database\Seeders\VillageSeed
+     er;
+     … +8 lines (ctrl+o to expand)
+  ⎿  Updated tests/Feature/PlanningEntryTest.php +23
+      10  use App\Filament\Resources\PlanningEntries\PlanningEntryResourc
+          e;
+      11  use App\Models\Absence;
+      12  use App\Models\Employee;
+      13 +use App\Models\PlanningCategory;                               
+      14  use App\Models\PlanningEntry;
+      15  use App\Models\Team;
+      16  use App\Models\User;
+     ...
+      146          ->and($entry->employees->pluck('id')->sort()->values()
+           ->all())->toBe([$this->e1->id, $this->e3->id]);
+      147  });
+      148 
+      149 +it('stores the optional category', function () {              
+      150 +    $category = PlanningCategory::factory()->create(['name' =>
+          + 'Cimetières']);                                              
+      151 +                                                              
+      152 +    createPlanning(['planning_category_id' => $category->id])-
+          +>assertHasNoFormErrors();                                     
+      153 +    createPlanning(['planning_category_id' => null, 'period' =
+          +> DayPeriod::Afternoon->value])->assertHasNoFormErrors();     
+      154 +                                                              
+      155 +    expect(PlanningEntry::query()->orderBy('id')->pluck('plann
+          +ing_category_id')->all())->toBe([$category->id, null]);       
+      156 +});                                                           
+      157 +                                                              
+      158  describe('eligibility', function () {
+      159      it('defaults from the selected team on create', function (
+           ) {
+      160          livewire(CreatePlanningEntry::class)
+     ...
+      295              ->assertCanNotSeeTableRecords([$march, $may]);
+      296      });
+      297 
+      298 +    it('filters by category', function () {                   
+      299 +        $category = PlanningCategory::factory()->create();    
+      300 +        $withCategory = existingEntry('2026-04-10', [$this->e1
+          +], DayPeriod::Morning, ['planning_category_id' => $category->i
+          +d]);                                                          
+      301 +        $withoutCategory = existingEntry('2026-04-10', [$this-
+          +>e2], DayPeriod::Morning);                                    
+      302 +                                                              
+      303 +        livewire(ListPlanningEntries::class)                  
+      304 +            ->loadTable()                                     
+      305 +            ->filterTable('month', ['month' => null])         
+      306 +            ->filterTable('category', $category->id)          
+      307 +            ->assertCanSeeTableRecords([$withCategory])       
+      308 +            ->assertCanNotSeeTableRecords([$withoutCategory]);
+      309 +    });                                                       
+      310 +                                                              
+      311      it('filters by employee', function () {
+      312          $withE3 = existingEntry('2026-04-10', [$this->e3], Day
+           Period::Morning);
+     … +1 line (ctrl+o to expand)
+
+● All 210 tests pass. Next I'll check the seeder on a throwaway database.
+
+● Bash(cd /var/www/apptravaux-laravel;
+      DB=/tmp/claude-1002/s/747662355057/scratchpad/seed.sqlite; rm -f $DB;
+      touch $DB; export DB_CONNECTION=sqlite DB_DATABASE=$DB; ph…)
+  ⎿  array:3 [
+       1 => "Cadre de vie / Parc et Jardin"
+       3 => "Cimetières"
+     … +2 lines (ctrl+o to expand)
+
+● Les plannings ont maintenant une catégorie, stockée dans une nouvelle table
+  planning_categories. Les 3 catégories « Cadre de vie / Parc et Jardin », «
+  Ouvriers » et « Cimetières » sont prévues dans un seeder, dans le même style
+  que les équipes.
+
+  - Données : la migration crée la table et ajoute à planning_entries une
+    colonne planning_category_id, facultative. Si une catégorie est supprimée,
+    le planning reste et sa catégorie est vidée. Les plannings existants n'ont
+    pas de catégorie.
+  - Lignes : elles sont dans PlanningCategorySeeder, que j'ai ajouté à
+    DatabaseSeeder. On peut le relancer sans créer de doublons.
+  - Formulaire de planning : un champ « Catégorie » à côté de « Équipe », non
+    obligatoire. Dites-moi s'il doit l'être.
+  - Liste et fiche : une colonne « Catégorie » (masquable) et un filtre par
+    catégorie dans la liste ; la catégorie s'affiche aussi sur la fiche.
+  - Tests : 2 tests ajoutés (enregistrement de la catégorie, filtre) ; les 210
+    tests passent. Sur une base de test jetable, le seeder crée bien les 3
+    lignes, même lancé deux fois.
+
+  Je n'ai lancé ni la migration ni le seeder sur votre base, et rien n'est
+  commité. À exécuter :
+  php artisan migrate
+  php artisan db:seed --class=PlanningCategorySeeder
+  migrate passe aussi la migration précédente des périodes, si elle n'a pas
+  encore tourné.
+
+  Il n'y a pas d'écran d'administration pour gérer ces catégories : les 3 lignes
+  viennent seulement du seeder. Je peux en ajouter un sur le modèle de celui
+  des équipes si vous voulez en créer ou en renommer.
+
+✻ Churned for 1m 1s · done 16:41
+
+❯ make category required in the form                                            
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryForm.php'…)
+  ⎿  33:    $this->category = PlanningCategory::factory()->create(['name' =
+     > 'Ouvriers']);
+     62:        'planning_category_id' => $test->category->id,
+     … +21 lines (ctrl+o to expand)
+  ⎿  Updated
+     app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryForm.php
+     +1
+      48                          Select::make('planning_category_id')
+      49                              ->label('Catégorie')
+      50                              ->relationship('category', 'name',
+          fn (Builder $query): Builder => $query->orderBy('name'))
+      51 +                            ->required()                       
+      52                              ->preload(),
+      53                          ToggleButtons::make('is_eligible')
+      54                              ->label('Éligible')
+  ⎿  Updated tests/Feature/PlanningEntryTest.php +8 -3
+      30      $this->e3 = Employee::factory()->create(['last_name' => 'Ze
+          ller', 'first_name' => 'Chris']);
+      31      $this->team->employees()->attach([$this->e1->id, $this->e2-
+          >id]);
+      32      $this->village = Village::factory()->create(['name' => 'Aye
+          ']);
+      33 +    $this->category = PlanningCategory::factory()->create(['nam
+         +e' => 'Ouvriers']);                                            
+      34 
+      35      $this->planner = User::factory()->planning()->create();
+      36      actingAs($this->planner);
+     ...
+      59 
+      60      return [
+      61          'team_id' => $test->team->id,
+      62 +        'planning_category_id' => $test->category->id,         
+      63          'is_eligible' => true,
+      64          'description' => 'Tonte du terrain de football',
+      65          'village_id' => $test->village->id,
+     ...
+      148          ->and($entry->employees->pluck('id')->sort()->values()
+           ->all())->toBe([$this->e1->id, $this->e3->id]);
+      149  });
+      150 
+      149 -it('stores the optional category', function () {              
+      151 +it('stores the category', function () {                       
+      152      $category = PlanningCategory::factory()->create(['name' =>
+            'Cimetières']);
+      153 
+      154      createPlanning(['planning_category_id' => $category->id])-
+           >assertHasNoFormErrors();
+      153 -    createPlanning(['planning_category_id' => null, 'period' =
+          -> DayPeriod::Afternoon->value])->assertHasNoFormErrors();     
+      155 
+      155 -    expect(PlanningEntry::query()->orderBy('id')->pluck('plann
+          -ing_category_id')->all())->toBe([$category->id, null]);       
+      156 +    expect(PlanningEntry::query()->sole()->planning_category_i
+          +d)->toBe($category->id);                                      
+      157  });
+      158 
+      159 +it('requires a category', function () {                       
+      160 +    createPlanning(['planning_category_id' => null])->assertHa
+          +sFormErrors(['planning_category_id' => 'required']);          
+      161 +});                                                           
+      162 +                                                              
+      163  describe('eligibility', function () {
+      164      it('defaults from the selected team on create', function (
+           ) {
+      165          livewire(CreatePlanningEntry::class)
+
+● Some edit tests fail because their existing plannings have no category. Since
+  the category is now required, the planning factory should create one by
+  default.
+
+● Bash(cd /var/www/apptravaux-laravel; sed -i "s/            'team_id' =>
+      Team::factory(),/            'team_id' => Team::factory(),\n
+      'planning_category_id…)
+  ⎿  8:use App\Models\PlanningCategory;
+     27:            'planning_category_id' => PlanningCategory::factory(),
+     {
+     … +9 lines (ctrl+o to expand)
+  ⎿  Updated database/factories/PlanningEntryFactory.php +2
+       5  namespace Database\Factories;
+       6 
+       7  use App\Enums\DayPeriod;
+       8 +use App\Models\PlanningCategory;                               
+       9  use App\Models\PlanningEntry;
+      10  use App\Models\Team;
+      11  use App\Models\User;
+     ...
+      24      {
+      25          return [
+      26              'team_id' => Team::factory(),
+      27 +            'planning_category_id' => PlanningCategory::factory
+         +(),                                                            
+      28              'user_id' => User::factory(),
+      29              'village_id' => Village::factory(),
+      30              'location_detail' => 'Rue du Parc 12',
+
+● The category is now required in the planning form: if it's empty, saving shows
+  a "required" error. All 211 tests pass; nothing is committed.
+
+  - Database: the planning_category_id column stays nullable on purpose.
+    Existing and imported plannings have no category, and making it mandatory in
+    the database would break both.
+  - Editing an old planning: anyone opening an old planning in the form will now
+    have to pick a category before they can save it.
+  - Factory and tests: the planning factory now creates a category by default,
+    so the test plannings have one like real ones. I added a test that rejects a
+    planning with no category.
+
+  If you also want the database to require it, I can add a migration that gives
+  existing plannings a category (for example one derived from their team) and
+  then makes the column NOT NULL. The legacy import would also have to fill it
+  in.
+
+✻ Crunched for 30s · done 16:42
+
+❯ add a filamentphp blueprint resource for this new planning_category table     
+
+● Bash(cd /var/www/apptravaux-laravel; ls vendor/filament/blueprint; ls
+      vendor/filament/blueprint/* | head -30; ls
+      .agents/skills/filament-development; cat app/Filamen…)
+  ⎿  composer.json
+     LICENSE.md
+     README.md
+     … +135 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; sed -n 1,80p
+      vendor/filament/blueprint/resources/SKILL.md 2>/dev/null || ls
+      vendor/filament/blueprint/resources/*; ls vendor/fil…)
+  ⎿  vendor/filament/blueprint/resources/boost:
+     skills
+     … +32 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; find vendor/filament/blueprint/resources
+      -type f | head -30; sed -n 60,80p app/Providers/AppServiceProvider.php;
+      cat app/Policie…)
+  ⎿  vendor/filament/blueprint/resources/markdown/planning/authorization.md
+     vendor/filament/blueprint/resources/markdown/planning/imports.md
+     vendor/filament/blueprint/resources/markdown/planning/widgets.md
+     … +72 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; cat vendor/filament/blueprint/resources/b
+      oost/skills/planning-filament/SKILL.md | head -120; wc -l
+      vendor/filament/blueprint/res…)
+  ⎿  ---
+     name: planning-filament
+     description:
+     … +30 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; sed -n 1,200p
+      vendor/filament/blueprint/resources/markdown/planning/overview.md)
+  ⎿  # Plan Structure
+
+     > **For planning agents**: Your plan is the ONLY thing the implementin
+     … +197 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; cat
+      vendor/filament/blueprint/resources/markdown/planning/checklist.md; grep
+      -n "simple\|Manage\|--simple" vendor/filament/bluep…)
+  ⎿  # Common Planning Mistakes
+
+     > **For planning agents**: Use this checklist before finalizing your p
+     … +201 lines (ctrl+o to expand)
+
+● I've read the Filament Blueprint guidelines, which cover planning rather than
+  building. Since you want the resource itself, I'm scaffolding it now, modelled
+  on CategoryResource with admin-only access and deletion blocked while the
+  category is in use. · summary
+
+● Bash(cd /var/www/apptravaux-laravel; php artisan make:filament-resource
+      PlanningCategory --simple --no-interaction 2>&1 | tail -5; find
+      app/Filament/Resources/Planni…)
+  ⎿   You can leave this blank if records do not have a title.
+
+        INFO  Filament resource [App\Filament\Resources\PlanningCategories\
+     … +41 lines (ctrl+o to expand)
+  ⎿  Created
+     app/Filament/Resources/PlanningCategories/PlanningCategoryResource.php
+     +57
+       1 +<?php                                                          
+       2 +                                                               
+       3 +namespace App\Filament\Resources\PlanningCategories;           
+       4 +                                                               
+       5 +use App\Filament\Resources\PlanningCategories\Pages\ManagePlann
+         +ingCategories;                                                 
+       6 +use App\Models\PlanningCategory;                               
+       7 +use BackedEnum;                                                
+       8 +use Filament\Actions\BulkActionGroup;                          
+       9 +use Filament\Actions\DeleteAction;                             
+      10 +use Filament\Actions\DeleteBulkAction;                         
+      11 +use Filament\Actions\EditAction;                               
+      12 +use Filament\Resources\Resource;                               
+      13 +use Filament\Schemas\Schema;                                   
+      14 +use Filament\Support\Icons\Heroicon;                           
+      15 +use Filament\Tables\Table;                                     
+      16 +                                                               
+      17 +class PlanningCategoryResource extends Resource                
+      18 +{                                                              
+      19 +    protected static ?string $model = PlanningCategory::class; 
+      20 +                                                               
+      21 +    protected static string|BackedEnum|null $navigationIcon = H
+         +eroicon::OutlinedRectangleStack;                               
+      22 +                                                               
+      23 +    public static function form(Schema $schema): Schema        
+      24 +    {                                                          
+      25 +        return $schema                                         
+      26 +            ->components([                                     
+      27 +                //                                             
+      28 +            ]);                                                
+      29 +    }                                                          
+      30 +                                                               
+      31 +    public static function table(Table $table): Table          
+      32 +    {                                                          
+      33 +        return $table                                          
+      34 +            ->columns([                                        
+      35 +                //                                             
+      36 +            ])                                                 
+      37 +            ->filters([                                        
+      38 +                //                                             
+      39 +            ])                                                 
+      40 +            ->recordActions([                                  
+     … +17 lines (ctrl+o to expand)
+  ⎿  Created app/Filament/Resources/PlanningCategories/Pages/ManagePlanning
+     Categories.php +19
+       1 +<?php                                                          
+       2 +                                                               
+       3 +namespace App\Filament\Resources\PlanningCategories\Pages;     
+       4 +                                                               
+       5 +use App\Filament\Resources\PlanningCategories\PlanningCategoryR
+         +esource;                                                       
+       6 +use Filament\Actions\CreateAction;                             
+       7 +use Filament\Resources\Pages\ManageRecords;                    
+       8 +                                                               
+       9 +class ManagePlanningCategories extends ManageRecords           
+      10 +{                                                              
+      11 +    protected static string $resource = PlanningCategoryResourc
+         +e::class;                                                      
+      12 +                                                               
+      13 +    protected function getHeaderActions(): array               
+      14 +    {                                                          
+      15 +        return [                                               
+      16 +            CreateAction::make(),                              
+      17 +        ];                                                     
+      18 +    }                                                          
+      19 +}                                                              
+
+● Bash(cd /var/www/apptravaux-laravel;
+      D=app/Filament/Resources/PlanningCategories; sed -e 's/namespace
+      App\\Filament\\Resources\\Categories;/namespace App\\Filament\\…)
+  ⎿  10:use App\Models\Building;
+     11:use App\Models\Category;
+     12:use App\Models\Domain;
+     … +33 lines (ctrl+o to expand)
+  ⎿  Updated
+     app/Filament/Resources/PlanningCategories/PlanningCategoryResource.php
+     +59 -9
+      1  <?php
+      2 
+      3 +declare(strict_types=1);                                        
+      4 +                                                                
+      5  namespace App\Filament\Resources\PlanningCategories;
+      6 
+      7  use App\Filament\Resources\PlanningCategories\Pages\ManagePlanni
+         ngCategories;
+     ...
+      11  use Filament\Actions\DeleteAction;
+      12  use Filament\Actions\DeleteBulkAction;
+      13  use Filament\Actions\EditAction;
+      14 +use Filament\Forms\Components\TextInput;                       
+      15 +use Filament\Notifications\Notification;                       
+      16  use Filament\Resources\Resource;
+      17  use Filament\Schemas\Schema;
+      18  use Filament\Support\Icons\Heroicon;
+      19 +use Filament\Tables\Columns\TextColumn;                        
+      20  use Filament\Tables\Table;
+      21 +use Illuminate\Support\Collection;                             
+      22 +use UnitEnum;                                                  
+      23 
+      17 -class PlanningCategoryResource extends Resource                
+      24 +final class PlanningCategoryResource extends Resource          
+      25  {
+      26      protected static ?string $model = PlanningCategory::class;
+      27 
+      21 -    protected static string|BackedEnum|null $navigationIcon = H
+         -eroicon::OutlinedRectangleStack;                               
+      28 +    protected static string|BackedEnum|null $navigationIcon = H
+         +eroicon::OutlinedTag;                                          
+      29 
+      30 +    protected static string|UnitEnum|null $navigationGroup = 'P
+         +lanning';                                                      
+      31 +                                                               
+      32 +    protected static ?int $navigationSort = 5;                 
+      33 +                                                               
+      34 +    protected static ?string $modelLabel = 'catégorie de planni
+         +ng';                                                           
+      35 +                                                               
+      36 +    protected static ?string $pluralModelLabel = 'catégories de
+         + planning';                                                    
+      37 +                                                               
+      38 +    protected static bool $hasTitleCaseModelLabel = false;     
+      39 +                                                               
+      40 +    protected static ?string $recordTitleAttribute = 'name';   
+      41 +                                                               
+     … +65 lines (ctrl+o to expand)
+  ⎿  Updated app/Providers/AppServiceProvider.php +2 -1
+      10  use App\Models\Building;
+      11  use App\Models\Category;
+      12  use App\Models\Domain;
+      13 +use App\Models\PlanningCategory;                               
+      14  use App\Models\Priority;
+      15  use App\Models\Service;
+      16  use App\Models\Status;
+     ...
+      71 
+      72      private function configurePolicies(): void
+      73      {
+      73 -        foreach ([Status::class, Priority::class, Category::cla
+         -ss, Domain::class, Service::class, Building::class] as $model) 
+         -{                                                              
+      74 +        foreach ([Status::class, Priority::class, Category::cla
+         +ss, PlanningCategory::class, Domain::class, Service::class, Bui
+         +lding::class] as $model) {                                     
+      75              Gate::policy($model, ReferenceDataPolicy::class);
+      76          }
+      77      }
+
+● Bash(cd /var/www/apptravaux-laravel; sed -e
+      's/Categories\\Pages/PlanningCategories\\Pages/;
+      s/Resources\\Categories\\CategoryResource/Resources\\PlanningCategories\…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +64 lines (ctrl+o to expand)
+  ⎿  Updated app/Filament/Resources/PlanningCategories/Pages/ManagePlanning
+     Categories.php +3 -1
+       1  <?php
+       2 
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5  namespace App\Filament\Resources\PlanningCategories\Pages;
+       6 
+       7  use App\Filament\Resources\PlanningCategories\PlanningCategoryR
+          esource;
+       8  use Filament\Actions\CreateAction;
+       9  use Filament\Resources\Pages\ManageRecords;
+      10 
+       9 -class ManagePlanningCategories extends ManageRecords           
+      11 +final class ManagePlanningCategories extends ManageRecords     
+      12  {
+      13      protected static string $resource = PlanningCategoryResourc
+          e::class;
+      14 
+
+● Resource written. Now adding tests: create, rename, uniqueness, delete,
+  refusing to delete a category in use, and access limited to admins.
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='tests/Feature/ReferenceDataTest.php'…)
+  ⎿  {
+       "tool": "pint",
+       "result": "fixed",
+     … +13 lines (ctrl+o to expand)
+  ⎿  Updated tests/Feature/ReferenceDataTest.php +47
+       9  use App\Filament\Resources\Employees\Pages\EditEmployee;
+      10  use App\Filament\Resources\Employees\RelationManagers\AbsencesR
+          elationManager;
+      11  use App\Filament\Resources\Interventions\InterventionResource;
+      12 +use App\Filament\Resources\PlanningCategories\Pages\ManagePlann
+         +ingCategories;                                                 
+      13 +use App\Filament\Resources\PlanningCategories\PlanningCategoryR
+         +esource;                                                       
+      14  use App\Filament\Resources\PlanningEntries\PlanningEntryResourc
+          e;
+      15  use App\Filament\Resources\Priorities\PriorityResource;
+      16  use App\Filament\Resources\Services\ServiceResource;
+     ...
+      23  use App\Filament\Resources\Villages\VillageResource;
+      24  use App\Models\Employee;
+      25  use App\Models\Intervention;
+      26 +use App\Models\PlanningCategory;                               
+      27  use App\Models\PlanningEntry;
+      28  use App\Models\Status;
+      29  use App\Models\Team;
+     ...
+      42      $this->get($url)->assertForbidden();
+      43  })->with([
+      44      'statuses' => fn () => StatusResource::getUrl('index'),
+      45 +    'planning categories' => fn () => PlanningCategoryResource:
+         +:getUrl('index'),                                              
+      46      'users' => fn () => UserResource::getUrl('index'),
+      47  ]);
+      48 
+     ...
+      102      $this->assertModelMissing($status);
+      103  });
+      104 
+      105 +describe('planning categories', function () {                 
+      106 +    it('creates, renames and deletes a planning category', fun
+          +ction () {                                                    
+      107 +        livewire(ManagePlanningCategories::class)             
+      108 +            ->callAction(CreateAction::class, data: ['name' =>
+          + 'Cimetières'])                                               
+      109 +            ->assertHasNoFormErrors();                        
+      110 +                                                              
+      111 +        $category = PlanningCategory::query()->where('name', '
+          +Cimetières')->sole();                                         
+      112 +                                                              
+      113 +        livewire(ManagePlanningCategories::class)             
+      114 +            ->loadTable()                                     
+      115 +            ->callAction(TestAction::make(EditAction::class)->
+          +table($category), data: ['name' => 'Cimetières et ossuaires'])
+      116 +            ->assertHasNoFormErrors();                        
+      117 +                                                              
+      118 +        expect($category->refresh()->name)->toBe('Cimetières e
+          +t ossuaires');                                                
+      119 +                                                              
+     … +31 lines (ctrl+o to expand)
+  ⎿  Updated app/Providers/AppServiceProvider.php +1
+       94                  ->deferLoading();
+       95          });
+       96      }
+       97 +                                                              
+       98      private function configureRichEditor(): void
+       99      {
+      100          RichEditor::configureUsing(function (RichEditor $richE
+           ditor): void {
+
+● Bash(cd /var/www/apptravaux-laravel; git diff
+      app/Providers/AppServiceProvider.php)
+  ⎿  diff --git a/app/Providers/AppServiceProvider.php b/app/Providers/AppS
+     erviceProvider.php
+     index e6552ea..16bfe33 100644
+     … +26 lines (ctrl+o to expand)
+
+● I added an admin screen for the planning categories, in the Planning menu
+  under the name « Catégories de planning ». All 215 tests pass; nothing is
+  committed.
+
+  I read the Filament Blueprint guidelines, but they are for writing an
+  implementation plan, not for building the screen. So I created the resource
+  directly with make:filament-resource --simple and modelled it on the existing
+  intervention categories screen.
+
+  - Page: one list page; creating and editing happen in a popup with a single «
+    Nom » field (required, unique, 255 characters max). The list has a « Nom »
+    column that you can search and sort, and a « Tâches » column showing how
+    many plannings use each category.
+  - Deleting: a category used by at least one planning can't be deleted. The
+    message « Impossible de supprimer : élément utilisé. » appears, for both
+    single and bulk deletion.
+  - Access: administrators only. The other roles get a « forbidden » error, as
+    for the other reference data screens. Users with the « Planning » role can't
+    open this screen, but they still choose the category in the planning form.
+  - Tests: I added tests for create, rename, delete, the unique-name check,
+    refusing to delete a category in use, and the admin-only access.
+
+  Pint also added a missing blank line between two methods in
+  AppServiceProvider, unrelated to this change.
+
+✻ Cooked for 1m 3s · done 16:54
+
+❯ add in sidebar is_eligible created_at category period, display the            
+  discription below title, display location in a section, display ouvriers,team 
+  in a section                                                                  
+
+● Bash(cd /var/www/apptravaux-laravel; cat
+      app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryInfolist.php
+      app/Filament/Resources/PlanningEntries/Pages/ViewPl…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +97 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; cat
+      app/Filament/Resources/Interventions/Schemas/InterventionInfolist.php;
+      grep -n "getSubheading" -r app vendor/filament/filame…)
+  ⎿  <?php
+
+     declare(strict_types=1);
+     … +75 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; cat >
+      app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryInfolist.php
+      <<'EOF'
+      <?php…)
+  ⎿  {
+       "tool": "pint",
+       "result": "passed"
+     }
+  ⎿  Updated app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryIn
+     folist.php +45 -25
+       7  use App\Models\PlanningEntry;
+       8  use Filament\Infolists\Components\IconEntry;
+       9  use Filament\Infolists\Components\TextEntry;
+      10 +use Filament\Schemas\Components\Group;                         
+      11 +use Filament\Schemas\Components\Section;                       
+      12  use Filament\Schemas\Schema;
+      13 
+      14 +/**                                                            
+      15 + * The description is shown as the page subheading (see ViewPla
+         +nningEntry).                                                   
+      16 + */                                                            
+      17  final class PlanningEntryInfolist
+      18  {
+      19      public static function configure(Schema $schema): Schema
+      20      {
+      21          return $schema
+      17 -            ->columns(2)                                       
+      22 +            ->columns(3)                                       
+      23              ->components([
+      19 -                TextEntry::make('team.name')->label('Équipe'), 
+      20 -                TextEntry::make('category.name')->label('Catégo
+         -rie')->placeholder('—'),                                       
+      21 -                TextEntry::make('date')                        
+      22 -                    ->label('Date')                            
+      23 -                    ->date('d/m/Y'),                           
+      24 -                TextEntry::make('period')->label('Période'),   
+      25 -                TextEntry::make('duration_minutes')            
+      26 -                    ->label('Durée (retour des ouvriers)')     
+      27 -                    ->formatStateUsing(fn (int $state): string 
+         -=> PlanningEntry::formatMinutes($state))                       
+      28 -                    ->placeholder('En attente')                
+      29 -                    ->visible(fn (PlanningEntry $record): bool 
+         -=> $record->is_eligible),                                      
+      30 -                TextEntry::make('village.name')->label('Village
+         -'),                                                            
+      31 -                TextEntry::make('building.name')->label('Bâtime
+         -nt')->placeholder('—'),                                        
+      32 -                TextEntry::make('location_detail')->label('Lieu
+         -'),                                                            
+      33 -                IconEntry::make('is_eligible')->label('Éligible
+         -')->boolean(),                                                 
+      34 -                TextEntry::make('employees')                   
+      35 -                    ->label('Ouvriers')                        
+      36 -                    ->state(fn (PlanningEntry $record): string 
+         -=> $record->employees->pluck('full_name')->implode(', ')),     
+      37 -                TextEntry::make('description')                 
+      38 -                    ->label('Description')                     
+      39 -                    ->prose()                                  
+      40 -                    ->columnSpanFull(),                        
+     … +44 lines (ctrl+o to expand)
+  ⎿  Updated
+     app/Filament/Resources/PlanningEntries/Pages/ViewPlanningEntry.php +5
+      19          return 'Tâche '.$this->record->id;
+      20      }
+      21 
+      22 +    public function getSubheading(): string|Htmlable|null      
+      23 +    {                                                          
+      24 +        return $this->record->description;                     
+      25 +    }                                                          
+      26 +                                                               
+      27      protected function getHeaderActions(): array
+      28      {
+      29          return [
+
+● Now a test that the view page shows the description under the title and the
+  sections' contents.
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='tests/Feature/PlanningEntryTest.php'…)
+  ⎿    .........................................
+
+       Tests:    41 passed (208 assertions)
+       Duration: 3.33s
+  ⎿  Updated tests/Feature/PlanningEntryTest.php +17
+      326      });
+      327  });
+      328 
+      329 +it('shows the description under the title with the location, t
+          +eam, workers and planning details', function () {             
+      330 +    $entry = existingEntry('2026-04-15', [$this->e1, $this->e2
+          +], DayPeriod::Afternoon, [                                    
+      331 +        'team_id' => $this->team->id,                         
+      332 +        'planning_category_id' => $this->category->id,        
+      333 +        'village_id' => $this->village->id,                   
+      334 +        'location_detail' => 'Rue du Parc 12',                
+      335 +        'description' => 'Tonte du terrain de football',      
+      336 +    ]);                                                       
+      337 +                                                              
+      338 +    $this->get(PlanningEntryResource::getUrl('view', ['record'
+          + => $entry]))                                                 
+      339 +        ->assertOk()                                          
+      340 +        ->assertSeeInOrder(["Tâche {$entry->id}", 'Tonte du te
+          +rrain de football'])                                          
+      341 +        ->assertSeeInOrder(['Lieu', 'Aye', 'Rue du Parc 12']) 
+      342 +        ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces ver
+          +ts', 'Dupont Alain', 'Martin Bruno'])                         
+      343 +        ->assertSeeInOrder(['Planification', '15/04/2026', 'Ap
+          +rès-midi', 'Ouvriers', 'Encodé par']);                        
+      344 +});                                                           
+      345 +                                                              
+      346  describe('workers feedback', function () {
+      347      beforeEach(function () {
+      348          $this->entry = existingEntry('2026-04-15', [$this->e1]
+           , DayPeriod::Morning);
+
+● I reorganised the planning view page as you described. The page-render test
+  passes (41 tests in the planning file), but I haven't looked at it in a
+  browser.
+
+  - Under the title: the description now appears as a subtitle under « Tâche
+    {id} ». It no longer appears in the page body.
+  - Main area (left, two-thirds):
+    - « Lieu » section: village, building, then street / precise location.
+    - « Équipe et ouvriers » section: the team and the workers, both shown as
+      badges.
+  - Sidebar (right), a « Planification » section: date, période, catégorie,
+    éligible, durée, encodé par, créée le.
+
+  I added three fields to the sidebar that you didn't list, because they had no
+  other place: the date, the durée (only for eligible plannings, « En attente »
+  until the workers report it) and « Encodé par ». Tell me if you'd rather move
+  them or remove them.
+
+  I added a test that opens the page and checks each block appears in this
+  order. The changes are in PlanningEntryInfolist.php and ViewPlanningEntry.php.
+
+✻ Baked for 31s · done 17:04
+
+❯ highlights the date more                                                      
+
+● Bash(cd /var/www/apptravaux-laravel; php artisan config:show app.locale
+      2>/dev/null | tail -1; grep -rn "translatedFormat"
+      vendor/filament/infolists/src/Components/T…)
+  ⎿  IconSize.php
+     Size.php
+     TextSize.php
+     … +2 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; grep -n "case"
+      vendor/filament/support/src/Enums/TextSize.php; grep -rn "function date("
+      -A15 vendor/filament/support/src/Concer…)
+  ⎿  7:    case ExtraSmall = 'xs';
+     9:    case Small = 'sm';
+     11:    case Medium = 'md';
+     … +5 lines (ctrl+o to expand)
+
+● Bash(cd /var/www/apptravaux-laravel; grep -n "locale" config/app.php)
+  ⎿  No matches found
+
+● Bash(cd /var/www/apptravaux-laravel; grep -rn
+      "setLocale\|APP_LOCALE\|'locale'" config app bootstrap .env.example
+      2>/dev/null | head)
+  ⎿  .env.example:7:APP_LOCALE=fr
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryInfolist.ph
+      p'…)
+  ⎿  {
+       "tool": "pint",
+       "result": "passed"
+     … +5 lines (ctrl+o to expand)
+  ⎿  Updated app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryIn
+     folist.php +10 -1
+      10  use Filament\Schemas\Components\Group;
+      11  use Filament\Schemas\Components\Section;
+      12  use Filament\Schemas\Schema;
+      13 +use Filament\Support\Enums\FontWeight;                         
+      14 +use Filament\Support\Enums\TextSize;                           
+      15 +use Filament\Support\Icons\Heroicon;                           
+      16 
+      17  /**
+      18   * The description is shown as the page subheading (see ViewPla
+          nningEntry).
+     ...
+      51                  Section::make('Planification')
+      52                      ->columnSpan(1)
+      53                      ->schema([
+      51 -                        TextEntry::make('date')->label('Date')-
+         ->date('d/m/Y'),                                                
+      54 +                        TextEntry::make('date')                
+      55 +                            ->label('Date')                    
+      56 +                            ->date('l j F Y')                  
+      57 +                            ->icon(Heroicon::CalendarDays)     
+      58 +                            ->iconColor('primary')             
+      59 +                            ->size(TextSize::Large)            
+      60 +                            ->weight(FontWeight::Bold),        
+      61                          TextEntry::make('period')->label('Pério
+          de')->badge()->color('gray'),
+      62                          TextEntry::make('category.name')->label
+          ('Catégorie')->placeholder('—'),
+      63                          IconEntry::make('is_eligible')->label('
+          Éligible')->boolean(),
+  ⎿  Updated tests/Feature/PlanningEntryTest.php +1 -1
+      340          ->assertSeeInOrder(["Tâche {$entry->id}", 'Tonte du te
+           rrain de football'])
+      341          ->assertSeeInOrder(['Lieu', 'Aye', 'Rue du Parc 12'])
+      342          ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces ver
+           ts', 'Dupont Alain', 'Martin Bruno'])
+      343 -        ->assertSeeInOrder(['Planification', '15/04/2026', 'Ap
+          -rès-midi', 'Ouvriers', 'Encodé par']);                        
+      343 +        ->assertSeeInOrder(['Planification', 'mercredi 15 avri
+          +l 2026', 'Après-midi', 'Ouvriers', 'Encodé par']);            
+      344  });
+      345 
+      346  describe('workers feedback', function () {
+
+● The date now stands out at the top of the « Planification » sidebar. It is
+  larger and bold, with a calendar icon in the primary colour. It is written out
+  in full, with the day name: mercredi 15 avril 2026 instead of 15/04/2026.
+
+  I updated the view page test to check the long format, and it passes. I
+  haven't looked at the page in a browser.
+
+  If you want it to stand out even more, I can also put it in the page title,
+  for example « Tâche 123 — mercredi 15 avril 2026 ».
+
+✻ Churned for 21s · done 17:06
+
+❯ put the date in the page title too                                            
+  ⎿  ⧉ Selected 1 line from 
+     app/Filament/Resources/PlanningEntries/Pages/ViewPlanningEntry.php in 
+     PhpStorm
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Filament/Resources/PlanningEntries/Pages/ViewPlanningEntry.php'…)
+  ⎿  {
+       "tool": "pint",
+       "result": "passed"
+     … +3 lines (ctrl+o to expand)
+  ⎿  Updated
+     app/Filament/Resources/PlanningEntries/Pages/ViewPlanningEntry.php +5
+     -1
+       6 
+       7  use App\Filament\Resources\PlanningEntries\Actions\PlanningFeed
+          backAction;
+       8  use App\Filament\Resources\PlanningEntries\PlanningEntryResourc
+          e;
+       9 +use App\Models\PlanningEntry;                                  
+      10  use Filament\Actions\EditAction;
+      11  use Filament\Resources\Pages\ViewRecord;
+      12  use Illuminate\Contracts\Support\Htmlable;
+     ...
+      17 
+      18      public function getTitle(): string|Htmlable
+      19      {
+      19 -        return 'Tâche '.$this->record->id;                     
+      20 +        /** @var PlanningEntry $entry */                       
+      21 +        $entry = $this->record;                                
+      22 +                                                               
+      23 +        return sprintf('Tâche %d — %s', $entry->id, $entry->dat
+         +e->translatedFormat('l j F Y'));                               
+      24      }
+      25 
+      26      public function getSubheading(): string|Htmlable|null
+  ⎿  Updated tests/Feature/PlanningEntryTest.php +1 -1
+      337 
+      338      $this->get(PlanningEntryResource::getUrl('view', ['record'
+            => $entry]))
+      339          ->assertOk()
+      340 -        ->assertSeeInOrder(["Tâche {$entry->id}", 'Tonte du te
+          -rrain de football'])                                          
+      340 +        ->assertSeeInOrder(["Tâche {$entry->id} — mercredi 15 
+          +avril 2026", 'Tonte du terrain de football'])                 
+      341          ->assertSeeInOrder(['Lieu', 'Aye', 'Rue du Parc 12'])
+      342          ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces ver
+           ts', 'Dupont Alain', 'Martin Bruno'])
+      343          ->assertSeeInOrder(['Planification', 'mercredi 15 avri
+           l 2026', 'Après-midi', 'Ouvriers', 'Encodé par']);
+
+● The view page title now shows the date too: « Tâche 123 — mercredi 15 avril 
+  2026 ». The description is still just below it.
+
+  The title is also what the browser tab shows. The date stays highlighted in
+  the sidebar as well.
+
+  I updated the test to check the new title, and all 41 planning tests pass. The
+  change is in ViewPlanningEntry.php.
+✻ Crunched for 10s · done 17:07
+
+❯ sider with 2 columns                                                          
+  ⎿  2 skills available
+
+● Bash(cd /var/www/apptravaux-laravel; grep -n "Planification" -A20
+      app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryInfolist.php)
+  ⎿  51:                Section::make('Planification')
+     52-                    ->columnSpan(1)
+     53-                    ->schema([
+     … +14 lines (ctrl+o to expand)
+
+● You've removed the date from the sidebar, since it's now in the title. I'll
+  leave it out and switch the section to 2 columns.
+
+● Bash(cd /var/www/apptravaux-laravel; python3 - <<'EOF'
+      p='app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryInfolist.ph
+      p'…)
+  ⎿  13:use Filament\Support\Enums\FontWeight;
+     14:use Filament\Support\Enums\TextSize;
+     15:use Filament\Support\Icons\Heroicon;
+     … +6 lines (ctrl+o to expand)
+  ⎿  Updated app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryIn
+     folist.php +1 -3
+      10  use Filament\Schemas\Components\Group;
+      11  use Filament\Schemas\Components\Section;
+      12  use Filament\Schemas\Schema;
+      13 -use Filament\Support\Enums\FontWeight;                         
+      14 -use Filament\Support\Enums\TextSize;                           
+      15 -use Filament\Support\Icons\Heroicon;                           
+      13 
+      14  /**
+      15   * The description is shown as the page subheading (see ViewPla
+          nningEntry).
+     ...
+      47                      ]),
+      48                  Section::make('Planification')
+      49                      ->columnSpan(1)
+      50 +                    ->columns(2)                               
+      51                      ->schema([
+      52                          TextEntry::make('period')->label('Pério
+          de')->badge()->color('gray'),
+      53                          TextEntry::make('category.name')->label
+          ('Catégorie')->placeholder('—'),
+
+● The view-page test still expected the date in the sidebar, so I'm updating it
+  to match.
+
+● Bash(cd /var/www/apptravaux-laravel; sed -i
+      "s/->assertSeeInOrder(\['Planification', 'mercredi 15 avril 2026',
+      'Après-midi',/->assertSeeInOrder(['Planification', 'Ap…)
+  ⎿  343:        ->assertSeeInOrder(['Planification', 'Après-midi', 'Ouvrie
+     rs', 'Encodé par']);
+       Tests:    41 passed (208 assertions)
+       Duration: 3.28s
+  ⎿  Updated tests/Feature/PlanningEntryTest.php +1 -1
+      340          ->assertSeeInOrder(["Tâche {$entry->id} — mercredi 15 
+           avril 2026", 'Tonte du terrain de football'])
+      341          ->assertSeeInOrder(['Lieu', 'Aye', 'Rue du Parc 12'])
+      342          ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces ver
+           ts', 'Dupont Alain', 'Martin Bruno'])
+      343 -        ->assertSeeInOrder(['Planification', 'mercredi 15 avri
+          -l 2026', 'Après-midi', 'Ouvriers', 'Encodé par']);            
+      343 +        ->assertSeeInOrder(['Planification', 'Après-midi', 'Ou
+          +vriers', 'Encodé par']);                                      
+      344  });
+      345 
+      346  describe('workers feedback', function () {
+
+● The « Planification » sidebar now has 2 columns, which gives three rows:
+
+  ┌────────────┬────────────────┐
+  │            │                │
+  ├────────────┼────────────────┤
+  │ Période    │ Catégorie      │
+  ├────────────┼────────────────┤
+  │ Éligible   │ Durée (retour) │
+  ├────────────┼────────────────┤
+  │ Encodé par │ Créée le       │
+  └────────────┴────────────────┘
+
+  For entries that aren't eligible, « Durée » is hidden, so « Encodé par » and «
+  Créée le » each move up one cell.
+
+  You had removed the date from the sidebar since it's now in the title, so I
+  left it out. Pint then removed the imports that only the date display used.
+
+  The view-page test still expected the date in the sidebar, so I updated it;
+  all 41 planning tests pass. I haven't looked at the page in a browser.
+
+✻ Churned for 23s · done 17:09

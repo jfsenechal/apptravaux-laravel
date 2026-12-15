@@ -9,23 +9,21 @@ use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use App\Models\PlanningEntry;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
-use Illuminate\Contracts\Support\Htmlable;
 
 final class ViewPlanningEntry extends ViewRecord
 {
     protected static string $resource = PlanningEntryResource::class;
 
-    public function getTitle(): string|Htmlable
+    public function getTitle(): string
     {
-        /** @var PlanningEntry $entry */
-        $entry = $this->record;
+        $entry = $this->planningEntry();
 
         return sprintf('Tâche %d — %s', $entry->id, $entry->date->translatedFormat('l j F Y'));
     }
 
-    public function getSubheading(): string|Htmlable|null
+    public function getSubheading(): string
     {
-        return $this->record->description;
+        return $this->planningEntry()->description;
     }
 
     protected function getHeaderActions(): array
@@ -34,5 +32,14 @@ final class ViewPlanningEntry extends ViewRecord
             PlanningFeedbackAction::make(),
             EditAction::make(),
         ];
+    }
+
+    private function planningEntry(): PlanningEntry
+    {
+        $record = $this->getRecord();
+
+        abort_unless($record instanceof PlanningEntry, 404);
+
+        return $record;
     }
 }

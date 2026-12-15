@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\PlanningEntries\Schemas;
 
 use App\Enums\DayPeriod;
+use App\Filament\Pages\PlanningEligibility;
 use App\Models\Employee;
 use App\Models\PlanningEntry;
 use App\Models\Team;
@@ -42,6 +43,12 @@ final class PlanningEntryForm
                         ToggleButtons::make('is_eligible')
                             ->label('Éligible')
                             ->helperText('Retour des ouvriers nécessaires')
+                            ->hintAction(
+                                Action::make('eligibilityRules')
+                                    ->label('Quand est-ce éligible ?')
+                                    ->icon(Heroicon::OutlinedQuestionMarkCircle)
+                                    ->url(fn (): string => PlanningEligibility::getUrl(), shouldOpenInNewTab: true),
+                            )
                             ->boolean('Oui', 'Non')
                             ->inline()
                             ->required(),
@@ -89,7 +96,7 @@ final class PlanningEntryForm
                             ->inline()
                             ->required()
                             ->rules([self::overlapRule(...)]),
-                         Select::make('team_id')
+                        Select::make('team_id')
                             ->label('Équipe')
                             ->relationship('team', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
                             ->required()

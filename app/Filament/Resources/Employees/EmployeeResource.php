@@ -32,8 +32,6 @@ final class EmployeeResource extends Resource
 
     protected static ?string $pluralModelLabel = 'ouvriers';
 
-    protected static bool $hasTitleCaseModelLabel = false;
-
     protected static ?string $recordTitleAttribute = 'full_name';
 
     public static function getGloballySearchableAttributes(): array

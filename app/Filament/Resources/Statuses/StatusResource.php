@@ -31,13 +31,11 @@ final class StatusResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Paramètres';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 3;
 
     protected static ?string $modelLabel = 'état';
 
     protected static ?string $pluralModelLabel = 'états';
-
-    protected static bool $hasTitleCaseModelLabel = false;
 
     protected static ?string $recordTitleAttribute = 'name';
 

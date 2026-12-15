@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\DayPeriod;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\PlanningEntryFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -78,8 +79,9 @@ final class PlanningEntry extends Model
 
     /**
      * Stores the day only, so range filters match on every driver.
+     * Reads still go through the `date` cast.
      *
-     * @return Attribute<never, string>
+     * @return Attribute<CarbonInterface, string>
      */
     protected function date(): Attribute
     {

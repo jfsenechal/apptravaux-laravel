@@ -31,13 +31,15 @@ final class PlanningCategoryResource extends Resource
 
     protected static ?int $navigationSort = 5;
 
+    protected static ?string $navigationLabel = 'Catégories';
+
     protected static ?string $modelLabel = 'catégorie de planning';
 
-    protected static ?string $pluralModelLabel = 'catégories de planning';
-
-    protected static bool $hasTitleCaseModelLabel = false;
+    protected static ?string $pluralModelLabel = 'Catégories de planning';
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    protected static bool $hasTitleCaseModelLabel = false;
 
     public static function form(Schema $schema): Schema
     {

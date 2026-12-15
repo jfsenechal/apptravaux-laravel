@@ -33,8 +33,6 @@ final class ServiceResource extends Resource
 
     protected static ?string $pluralModelLabel = 'services';
 
-    protected static bool $hasTitleCaseModelLabel = false;
-
     protected static ?string $recordTitleAttribute = 'name';
 
     public static function form(Schema $schema): Schema

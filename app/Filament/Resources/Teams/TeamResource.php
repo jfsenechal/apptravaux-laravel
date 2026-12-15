@@ -40,8 +40,6 @@ final class TeamResource extends Resource
 
     protected static ?string $pluralModelLabel = 'équipes';
 
-    protected static bool $hasTitleCaseModelLabel = false;
-
     protected static ?string $recordTitleAttribute = 'name';
 
     public static function form(Schema $schema): Schema

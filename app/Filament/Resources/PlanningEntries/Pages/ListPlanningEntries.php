@@ -14,6 +14,8 @@ final class ListPlanningEntries extends ListRecords
 {
     protected static string $resource = PlanningEntryResource::class;
 
+    protected static ?string $title = 'Planning des interventions';
+
     protected function getHeaderActions(): array
     {
         return [

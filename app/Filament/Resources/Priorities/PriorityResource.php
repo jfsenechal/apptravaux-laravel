@@ -29,13 +29,11 @@ final class PriorityResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Paramètres';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 4;
 
     protected static ?string $modelLabel = 'priorité';
 
     protected static ?string $pluralModelLabel = 'priorités';
-
-    protected static bool $hasTitleCaseModelLabel = false;
 
     protected static ?string $recordTitleAttribute = 'name';
 

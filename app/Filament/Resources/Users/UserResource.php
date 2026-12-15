@@ -25,11 +25,11 @@ final class UserResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Administration';
 
+    protected static ?string $navigationLabel = 'Utilisateurs';
+
     protected static ?string $modelLabel = 'utilisateur';
 
     protected static ?string $pluralModelLabel = 'utilisateurs';
-
-    protected static bool $hasTitleCaseModelLabel = false;
 
     protected static ?string $recordTitleAttribute = 'name';
 

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Filament\Resources\PlanningEntries\Schemas;
 
 use App\Enums\DayPeriod;
-use App\Filament\Pages\PlanningEligibility;
 use App\Filament\Resources\PlanningEntries\Pages\CreatePlanningEntry;
 use App\Models\Employee;
 use App\Models\PlanningEntry;
@@ -36,48 +35,14 @@ final class PlanningEntryForm
             ->columns(1)
             ->components([
                 Section::make('Tâche')
-                    ->columns(2)
-                    ->schema([
-                        ToggleButtons::make('is_eligible')
-                            ->label('Éligible')
-                            ->helperText('Retour des ouvriers nécessaires')
-                            ->hintAction(
-                                Action::make('eligibilityRules')
-                                    ->label('Quand est-ce éligible ?')
-                                    ->icon(Heroicon::OutlinedQuestionMarkCircle)
-                                    ->url(fn (): string => PlanningEligibility::getUrl(), shouldOpenInNewTab: true),
-                            )
-                            ->boolean('Oui', 'Non')
-                            ->inline()
-                            ->required(),
-                        Textarea::make('description')
-                            ->label('Description (une seule mission)')
-                            ->helperText('Une entrée = une seule mission. Scindez les tâches mixtes.')
-                            ->required()
-                            ->minLength(5)
-                            ->rows(3)
-                            ->columnSpanFull(),
-                    ]),
-                Section::make('Lieux')
-                    ->schema([
-                        TagsInput::make('location')
-                            ->label('Lieux')
-                            ->hiddenLabel()
-                            ->placeholder('Village, bâtiment, rue ou autre lieu')
-                            ->helperText('Un ou plusieurs lieux. Si un lieu n’est pas proposé, tapez-le puis Entrée : il sera ajouté à la liste des lieux.')
-                            ->suggestions(fn (): array => app(PlanningLocationService::class)->suggestions())
-                            ->splitKeys([';'])
-                            ->nestedRecursiveRule('max:255')
-                            ->separator(PlanningEntry::LOCATION_SEPARATOR)
-                            ->dehydrateStateUsing(fn (?array $state): ?string => app(PlanningLocationService::class)->canonicalize($state ?? [])),
-                    ]),
-                Section::make('Date et ouvriers')
-                    ->description('L’horaire précis sera indiqué par le retour des ouvriers.')
-                    ->columns(2)
+                    ->columns(3)
                     ->schema([
                         DatePicker::make('date')
                             ->label('Date')
-                            ->default(fn (Component $livewire): ?string => $livewire instanceof CreatePlanningEntry ? $livewire->preselectedDate() : null)
+                            ->default(
+                                fn (Component $livewire
+                                ): ?string => $livewire instanceof CreatePlanningEntry ? $livewire->preselectedDate() : null
+                            )
                             ->required()
                             ->native(false)
                             ->displayFormat('d/m/Y'),
@@ -88,21 +53,66 @@ final class PlanningEntryForm
                             ->inline()
                             ->required()
                             ->rules([self::overlapRule(...)]),
+                        ToggleButtons::make('is_eligible')
+                            ->label('Éligible')
+                            ->helperText('Retour des ouvriers nécessaires')
+                            ->boolean('Oui', 'Non')
+                            ->inline()
+                            ->required(),
+                        Textarea::make('description')
+                            ->label('Description')
+                            ->helperText('Si éligible, une entrée = une seule mission. Pour le retour.')
+                            ->required()
+                            ->minLength(5)
+                            ->rows(3)
+                            ->columnSpanFull(),
+                    ]),
+                Section::make('Lieux')
+                    ->description('Le lieux doit être renseigné précisément pour les tâches éligibles.')
+                    ->schema([
+                        TagsInput::make('location')
+                            ->label('Lieux')
+                            ->hiddenLabel()
+                            ->placeholder('Village, bâtiment, rue ou autre lieu')
+                            ->helperText(
+                                'Un ou plusieurs lieux. Si un lieu n’est pas proposé, tapez-le puis Entrée : il sera ajouté à la liste des lieux.'
+                            )
+                            ->suggestions(fn (): array => app(PlanningLocationService::class)->suggestions())
+                            ->splitKeys([';'])
+                            ->nestedRecursiveRule('max:255')
+                            ->separator(PlanningEntry::LOCATION_SEPARATOR)
+                            ->dehydrateStateUsing(
+                                fn (?array $state): ?string => app(PlanningLocationService::class)->canonicalize(
+                                    $state ?? []
+                                )
+                            ),
+                    ]),
+                Section::make('Ouvriers')
+                    ->columns(2)
+                    ->schema([
                         Select::make('team_id')
                             ->label('Équipe')
                             ->relationship('team', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
-                            ->helperText('Facultatif : choisir une équipe ajoute ses ouvriers, que vous pouvez ensuite modifier.')
+                            ->helperText(
+                                'Facultatif : choisir une équipe ajoute ses ouvriers, que vous pouvez ensuite modifier.'
+                            )
                             ->live()
-                            ->afterStateUpdated(function (mixed $state, mixed $old, Get $get, Set $set, string $operation): void {
-                                if ($operation === 'create' && filled($state)) {
-                                    // ToggleButtons::boolean() keeps its state as 1/0.
-                                    $set('is_eligible', (int) (bool) Team::query()->find($state)?->default_eligible);
-                                    $set('employees', self::switchTeamEmployees($get('employees'), $old, $state));
+                            ->afterStateUpdated(
+                                function (mixed $state, mixed $old, Get $get, Set $set, string $operation): void {
+                                    if ($operation === 'create' && filled($state)) {
+                                        // ToggleButtons::boolean() keeps its state as 1/0.
+                                        $set('is_eligible', (int) (bool) Team::query()->find($state)?->default_eligible);
+                                        $set('employees', self::switchTeamEmployees($get('employees'), $old, $state));
+                                    }
                                 }
-                            }),
+                            ),
                         Select::make('employees')
                             ->label('Ouvriers')
-                            ->relationship('employees', 'last_name', fn (Builder $query): Builder => $query->orderBy('last_name'))
+                            ->relationship(
+                                'employees',
+                                'last_name',
+                                fn (Builder $query): Builder => $query->orderBy('last_name')
+                            )
                             ->getOptionLabelFromRecordUsing(fn (Employee $record): string => $record->full_name)
                             ->multiple()
                             ->searchable(['last_name', 'first_name'])
@@ -115,7 +125,12 @@ final class PlanningEntryForm
                                     ->tooltip("Ajouter tous les ouvriers de l'équipe")
                                     ->icon(Heroicon::UserGroup)
                                     ->visible(fn (Get $get): bool => filled($get('team_id')))
-                                    ->action(fn (Get $get, Set $set): mixed => $set('employees', self::mergeTeamEmployees($get('employees'), $get('team_id')))),
+                                    ->action(
+                                        fn (Get $get, Set $set): mixed => $set(
+                                            'employees',
+                                            self::mergeTeamEmployees($get('employees'), $get('team_id'))
+                                        )
+                                    ),
                             ),
                     ]),
             ]);
@@ -171,12 +186,14 @@ final class PlanningEntryForm
                 return;
             }
 
-            $fail('Chevauchement : '.$conflicts->take(5)->map(fn (array $conflict): string => sprintf(
-                '%s avec la tâche n°%d (%s)',
-                $conflict['employee']->full_name,
-                $conflict['entry']->id,
-                $conflict['entry']->period->getLabel(),
-            ))->implode(' ; '));
+            $fail(
+                'Chevauchement : '.$conflicts->take(5)->map(fn (array $conflict): string => sprintf(
+                    '%s avec la tâche n°%d (%s)',
+                    $conflict['employee']->full_name,
+                    $conflict['entry']->id,
+                    $conflict['entry']->period->getLabel(),
+                ))->implode(' ; ')
+            );
         };
     }
 }

@@ -6,16 +6,20 @@ use App\Filament\Resources\Buildings\BuildingResource;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Domains\DomainResource;
 use App\Filament\Resources\Employees\EmployeeResource;
+use App\Filament\Resources\Employees\Pages\CreateEmployee;
 use App\Filament\Resources\Employees\Pages\EditEmployee;
 use App\Filament\Resources\Employees\Pages\ViewEmployee;
 use App\Filament\Resources\Employees\RelationManagers\AbsencesRelationManager;
 use App\Filament\Resources\Interventions\InterventionResource;
+use App\Filament\Resources\Interventions\Pages\CreateIntervention;
 use App\Filament\Resources\PlanningCategories\Pages\ManagePlanningCategories;
 use App\Filament\Resources\PlanningCategories\PlanningCategoryResource;
+use App\Filament\Resources\PlanningEntries\Pages\CreatePlanningEntry;
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use App\Filament\Resources\Services\ServiceResource;
 use App\Filament\Resources\Teams\Pages\ManageTeams;
 use App\Filament\Resources\Teams\TeamResource;
+use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Resources\Villages\Pages\ManageVillages;
 use App\Filament\Resources\Villages\VillageResource;
@@ -60,6 +64,26 @@ it('labels create actions "Ajouter" with an icon', function () {
         ->assertActionHasLabel(CreateAction::class, 'Ajouter')
         ->assertActionHasIcon(CreateAction::class, Heroicon::Plus);
 });
+
+it('labels the submit buttons of create modals', function () {
+    expect(CreateAction::make()->getModalSubmitActionLabel())->toBe('Ajouter');
+
+    livewire(ManageTeams::class)
+        ->mountAction(CreateAction::class)
+        ->assertMountedActionModalSee('Ajouter et ajouter un autre')
+        ->assertMountedActionModalDontSee('Créer & Ajouter un autre');
+});
+
+it('labels the submit buttons of create pages', function (string $page) {
+    livewire($page)
+        ->assertActionHasLabel(TestAction::make('create')->schemaComponent('form-actions', schema: 'content'), 'Ajouter')
+        ->assertActionHasLabel(TestAction::make('createAnother')->schemaComponent('form-actions', schema: 'content'), 'Ajouter et ajouter un autre');
+})->with([
+    'users' => [CreateUser::class],
+    'employees' => [CreateEmployee::class],
+    'interventions' => [CreateIntervention::class],
+    'planning entries' => [CreatePlanningEntry::class],
+]);
 
 describe('planning categories', function () {
     it('creates, renames and deletes a planning category', function () {

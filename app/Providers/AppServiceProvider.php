@@ -15,6 +15,7 @@ use App\Models\Priority;
 use App\Models\Service;
 use App\Models\Status;
 use App\Policies\ReferenceDataPolicy;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\RichEditor;
@@ -94,6 +95,8 @@ final class AppServiceProvider extends ServiceProvider
     {
         CreateAction::configureUsing(function (CreateAction $action): void {
             $action->label('Ajouter')
+                ->modalSubmitActionLabel('Ajouter')
+                ->createAnotherAction(fn (Action $action): Action => $action->label('Ajouter et ajouter un autre'))
                 ->icon(Heroicon::Plus);
         });
     }

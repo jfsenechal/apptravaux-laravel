@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PlanningEntries\Pages;
 
+use App\Filament\Concerns\HasAddFormAction;
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use Carbon\CarbonImmutable;
 use Filament\Resources\Pages\CreateRecord;
@@ -11,6 +12,7 @@ use Livewire\Attributes\Url;
 
 final class CreatePlanningEntry extends CreateRecord
 {
+    use HasAddFormAction;
     use SendsPlanningWarnings;
 
     /**

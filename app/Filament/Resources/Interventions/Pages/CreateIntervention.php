@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Interventions\Pages;
 
+use App\Filament\Concerns\HasAddFormAction;
 use App\Filament\Resources\Interventions\InterventionResource;
 use App\Models\Intervention;
 use App\Models\User;
@@ -12,7 +13,11 @@ use Filament\Resources\Pages\CreateRecord;
 
 final class CreateIntervention extends CreateRecord
 {
+    use HasAddFormAction;
+
     protected static string $resource = InterventionResource::class;
+
+    protected static ?string $title = 'Ajouter une intervention';
 
     /**
      * @param  array<string, mixed>  $data

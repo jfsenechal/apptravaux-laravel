@@ -37,8 +37,6 @@ final class InterventionResource extends Resource
 
     protected static ?string $pluralModelLabel = 'interventions';
 
-    protected static bool $hasTitleCaseModelLabel = false;
-
     protected static ?string $recordTitleAttribute = 'title';
 
     public static function getGloballySearchableAttributes(): array

@@ -15,11 +15,13 @@ use App\Models\Priority;
 use App\Models\Service;
 use App\Models\Status;
 use App\Policies\ReferenceDataPolicy;
+use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\RichEditor;
 use Filament\Infolists\Components\Entry;
 use Filament\Support\Components\Component;
 use Filament\Support\Concerns\Configurable;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Table;
@@ -42,6 +44,7 @@ final class AppServiceProvider extends ServiceProvider
         $this->configureAuthentication();
         $this->configurePolicies();
         $this->configurePasswords();
+        $this->configureCreateAction();
         $this->configureTable();
         $this->configureRichEditor();
         $this->translatableComponents();
@@ -85,6 +88,14 @@ final class AppServiceProvider extends ServiceProvider
                 $translatable->translateLabel();
             });
         }
+    }
+
+    private function configureCreateAction(): void
+    {
+        CreateAction::configureUsing(function (CreateAction $action): void {
+            $action->label('Ajouter')
+                ->icon(Heroicon::Plus);
+        });
     }
 
     private function configureTable(): void

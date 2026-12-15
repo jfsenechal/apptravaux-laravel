@@ -18,6 +18,8 @@ final class ListInterventions extends ListRecords
 {
     protected static string $resource = InterventionResource::class;
 
+    protected static ?string $title = 'Liste des interventions';
+
     public function getTabs(): array
     {
         /** @var User $user */

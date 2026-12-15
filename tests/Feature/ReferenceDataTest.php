@@ -30,6 +30,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Actions\ViewAction;
+use Filament\Support\Icons\Heroicon;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Livewire\livewire;
@@ -53,6 +54,12 @@ it('lets planning users browse teams and villages without managing them', functi
     'teams' => [ManageTeams::class, TeamResource::class],
     'villages' => [ManageVillages::class, VillageResource::class],
 ]);
+
+it('labels create actions "Ajouter" with an icon', function () {
+    livewire(ManageTeams::class)
+        ->assertActionHasLabel(CreateAction::class, 'Ajouter')
+        ->assertActionHasIcon(CreateAction::class, Heroicon::Plus);
+});
 
 describe('planning categories', function () {
     it('creates, renames and deletes a planning category', function () {

@@ -13,6 +13,7 @@ use App\Filament\Resources\Interventions\Actions\RequestInformationAction;
 use App\Filament\Resources\Interventions\Actions\UnarchiveInterventionAction;
 use App\Filament\Resources\Interventions\InterventionResource;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
@@ -24,7 +25,8 @@ final class ViewIntervention extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
-            EditAction::make(),
+            EditAction::make()
+                ->icon(Heroicon::PencilSquare),
             ActionGroup::make([
                 AcceptInterventionAction::make(),
                 RefuseInterventionAction::make(),
@@ -37,6 +39,8 @@ final class ViewIntervention extends ViewRecord
             ArchiveInterventionAction::make(),
             UnarchiveInterventionAction::make(),
             PrintInterventionPdfAction::make(),
+            DeleteAction::make()
+                ->icon(Heroicon::Trash),
         ];
     }
 }

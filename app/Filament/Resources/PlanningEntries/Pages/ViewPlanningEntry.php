@@ -7,8 +7,10 @@ namespace App\Filament\Resources\PlanningEntries\Pages;
 use App\Filament\Resources\PlanningEntries\Actions\PlanningFeedbackAction;
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use App\Models\PlanningEntry;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Support\Icons\Heroicon;
 
 final class ViewPlanningEntry extends ViewRecord
 {
@@ -30,7 +32,10 @@ final class ViewPlanningEntry extends ViewRecord
     {
         return [
             PlanningFeedbackAction::make(),
-            EditAction::make(),
+            EditAction::make()
+                ->icon(Heroicon::PencilSquare),
+            DeleteAction::make()
+                ->icon(Heroicon::Trash),
         ];
     }
 

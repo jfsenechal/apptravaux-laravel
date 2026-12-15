@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Interventions\Pages;
 
 use App\Filament\Resources\Interventions\InterventionResource;
-use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Icons\Heroicon;
 
 final class EditIntervention extends EditRecord
 {
@@ -16,8 +16,8 @@ final class EditIntervention extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            ViewAction::make(),
-            DeleteAction::make(),
+            ViewAction::make()
+                ->icon(Heroicon::Eye),
         ];
     }
 }

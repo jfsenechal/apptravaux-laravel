@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\LegacyImportService;
+use Database\Seeders\TeamSeeder;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -36,6 +37,8 @@ final class ImportLegacyCommand extends Command
         try {
             $this->components->info('Import en cours');
             $result = $importer->run($filesPath);
+            // The fixed crews need the imported employees.
+            $this->callSilently('db:seed', ['--class' => TeamSeeder::class, '--force' => true]);
         } catch (RuntimeException $exception) {
             $this->components->error($exception->getMessage());
 

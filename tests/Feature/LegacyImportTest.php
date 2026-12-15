@@ -6,8 +6,11 @@ use App\Enums\DayPeriod;
 use App\Enums\Role;
 use App\Enums\WorkflowState;
 use App\Models\Document;
+use App\Models\Employee;
 use App\Models\Intervention;
+use App\Models\PlanningCategory;
 use App\Models\PlanningEntry;
+use App\Models\Team;
 use App\Models\User;
 use App\Models\Village;
 use App\Services\LegacyImportService;
@@ -284,15 +287,17 @@ it('imports employees, teams, absences and planning entries', function () {
     artisan('app:import-legacy')->assertSuccessful();
 
     $entry = PlanningEntry::query()->with(['employees', 'team', 'village'])->findOrFail(2);
-    expect($entry->team->name)->toBe('Voirie')
+    expect($entry->team->name)->toBe('Equipe Voirie')
         ->and($entry->village->name)->toBe('Marloie')
         ->and($entry->location_detail)->toBe('Place de la Fraternité à Marloie')
         ->and($entry->period)->toBe(DayPeriod::Morning)
         ->and($entry->is_eligible)->toBe((bool) $entry->team->default_eligible)
         ->and($entry->date->toDateString())->toBe('2023-03-29')
         ->and($entry->employees->pluck('last_name')->all())->toBe(['ANTOINE'])
-        ->and($entry->employees->first()->teams->pluck('name')->all())->toBe(['Voirie'])
+        ->and($entry->employees->first()->teams->pluck('name')->sort()->values()->all())->toBe(['Equipe Antoine - Trembloy - Gillard - Wegnez', 'Equipe Voirie'])
         ->and($entry->employees->first()->absences()->sole()->reason)->toBe('maladie');
+
+    expect(Team::query()->count())->toBe(17);
 
     $generic = PlanningEntry::query()->with('village')->findOrFail(3);
     expect($generic->village->name)->toBe(LegacyImportService::DEFAULT_VILLAGE)
@@ -305,6 +310,43 @@ it('imports employees, teams, absences and planning entries', function () {
         ->and($secondDay->employees->pluck('last_name')->all())->toBe(['ANTOINE']);
 
     expect(PlanningEntry::query()->where('description', 'Sans date')->exists())->toBeFalse();
+});
+
+it('links planning entries to the planning category of the same name', function () {
+    $category = PlanningCategory::factory()->create(['name' => 'Cimetières']);
+    DB::connection('legacy')->table('category_planning')->insert(['id' => 7, 'name' => 'Cimetières']);
+    DB::connection('legacy')->table('intervention_planning')->where('id', 2)->update(['category_id' => 7]);
+
+    artisan('app:import-legacy')->assertSuccessful();
+
+    expect(PlanningEntry::query()->where('description', 'Taille des arbustes')->pluck('planning_category_id')->all())->toBe([$category->id, $category->id])
+        ->and(PlanningEntry::query()->findOrFail(3)->planning_category_id)->toBeNull();
+});
+
+it('fills the fixed crews once their workers are imported, also after a purge', function () {
+    DB::connection('legacy')->table('employe')->insert([
+        ['id' => 24, 'nom' => 'MALCORPS', 'prenom' => 'Fabrice'],
+        ['id' => 86, 'nom' => 'PETIT', 'prenom' => 'Stany'],
+    ]);
+    $crew = Team::query()->where('name', 'Equipe Malcorps - Petit')->sole();
+    expect($crew->employees()->count())->toBe(0);
+
+    artisan('app:import-legacy')->assertSuccessful();
+    expect($crew->employees()->pluck('employees.id')->sort()->values()->all())->toBe([24, 86]);
+
+    artisan('app:import-legacy', ['--purge' => true, '--force' => true])->assertSuccessful();
+    expect($crew->employees()->count())->toBe(2);
+});
+
+it('keeps the members users gave to a crew when seeding again', function () {
+    $crew = Team::query()->where('name', 'Equipe Malcorps - Petit')->sole();
+    Employee::factory()->create(['last_name' => 'MALCORPS', 'first_name' => 'Fabrice']);
+    $other = Employee::factory()->create();
+    $crew->employees()->attach($other);
+
+    $this->seed(TeamSeeder::class);
+
+    expect($crew->employees()->pluck('employees.id')->all())->toBe([$other->id]);
 });
 
 it('refuses to run twice unless purged', function () {

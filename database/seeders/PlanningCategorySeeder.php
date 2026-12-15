@@ -14,7 +14,10 @@ final class PlanningCategorySeeder extends Seeder
         $names = [
             'Cadre de vie / Parc et Jardin',
             'Ouvriers',
+            'Bâtiment - Patrimoine',
+            'Voirie',
             'Cimetières',
+            'Ateliers (dépôt)',
         ];
 
         foreach ($names as $name) {

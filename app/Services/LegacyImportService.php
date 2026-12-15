@@ -30,6 +30,9 @@ final class LegacyImportService
 
     public const string DEFAULT_VILLAGE = 'Marche-en-Famenne';
 
+    /** Teams are named after the legacy planning categories with this prefix (see TeamSeeder). */
+    public const string TEAM_NAME_PREFIX = 'Equipe ';
+
     public const string DEFAULT_STARTS_AT = '07:00:00';
 
     public const string DEFAULT_ENDS_AT = '16:00:00';
@@ -158,7 +161,7 @@ final class LegacyImportService
             $domains = $this->lookup('domaine', 'domains');
             $services = $this->lookup('service', 'services');
             $buildings = $this->lookup('batiment', 'buildings', fn (stdClass $row): array => ['color' => $this->color($row->color ?? null)]);
-            $teams = $this->lookup('category_planning', 'teams', fn (): array => ['default_eligible' => false], 'name');
+            $teams = $this->lookup('category_planning', 'teams', fn (): array => ['default_eligible' => false], 'name', self::TEAM_NAME_PREFIX);
             $this->lookup('village', 'villages', nameColumn: 'nom');
 
             $this->importInterventions($statuses, $priorities, $categories, $domains, $buildings, $services);
@@ -340,14 +343,14 @@ final class LegacyImportService
      * @param  (callable(stdClass, int): array<string, mixed>)|null  $defaults
      * @return array<int, int> legacy id => new id
      */
-    private function lookup(string $legacyTable, string $table, ?callable $defaults = null, string $nameColumn = 'intitule'): array
+    private function lookup(string $legacyTable, string $table, ?callable $defaults = null, string $nameColumn = 'intitule', string $namePrefix = ''): array
     {
         $existing = DB::table($table)->pluck('id', 'name')
             ->mapWithKeys(fn (mixed $id, string $name): array => [Str::lower($name) => (int) $id]);
 
         $map = [];
         foreach ($this->legacy()->table($legacyTable)->orderBy('id')->get()->values() as $index => $row) {
-            $name = mb_trim((string) $row->{$nameColumn});
+            $name = $namePrefix.mb_trim((string) $row->{$nameColumn});
             $id = $existing->get(Str::lower($name));
 
             if ($id === null) {
@@ -530,6 +533,7 @@ final class LegacyImportService
         $villages = DB::table('villages')->pluck('id', 'name')->map(fn (mixed $id): int => (int) $id)->all();
         $defaultVillageId = $villages[self::DEFAULT_VILLAGE]
             ?? throw new RuntimeException('Le village « '.self::DEFAULT_VILLAGE.' » est requis (lancez les seeders).');
+        $planningCategories = $this->planningCategories();
         $eligibleByTeam = DB::table('teams')->pluck('default_eligible', 'id');
         $timeRanges = $this->legacy()->table('horaire')->pluck('nom', 'id')
             ->map(fn (string $label): ?array => self::parseTimeRange($label));
@@ -542,7 +546,7 @@ final class LegacyImportService
          */
         $extraDays = [];
 
-        $this->legacy()->table('intervention_planning')->orderBy('id')->chunk(self::CHUNK, function (Collection $rows) use ($teams, $villages, $defaultVillageId, $eligibleByTeam, $timeRanges, &$extraDays): void {
+        $this->legacy()->table('intervention_planning')->orderBy('id')->chunk(self::CHUNK, function (Collection $rows) use ($teams, $planningCategories, $villages, $defaultVillageId, $eligibleByTeam, $timeRanges, &$extraDays): void {
             $employees = $this->legacy()->table('intervention_planning_employe')
                 ->whereIn('intervention_planning_id', $rows->pluck('id'))
                 ->get()
@@ -575,6 +579,7 @@ final class LegacyImportService
                 $entry = [
                     'id' => $row->id,
                     'team_id' => $teamId,
+                    'planning_category_id' => $planningCategories[$row->category_id] ?? null,
                     'user_id' => $this->userId($row->user_add),
                     'village_id' => $villageId,
                     'building_id' => null,
@@ -587,6 +592,10 @@ final class LegacyImportService
                     'updated_at' => $row->updated_at ?? $row->created_at,
                 ];
                 $entries[] = $entry;
+
+                if ($entry['planning_category_id'] === null) {
+                    $this->count('Tâches de planning sans catégorie');
+                }
 
                 $employeeIds = $employees->get($row->id, collect())->map(fn (object $assignment): int => (int) $assignment->employe_id)->all();
                 foreach ($employeeIds as $employeeId) {
@@ -615,6 +624,22 @@ final class LegacyImportService
         }
 
         $this->count('Tâches de planning (jours supplémentaires d\'une tâche à plusieurs dates)', count($extraDays));
+    }
+
+    /**
+     * Legacy planning categories became teams; those that also exist as a planning category are matched by name.
+     *
+     * @return array<int, int> legacy category_planning id => planning category id
+     */
+    private function planningCategories(): array
+    {
+        $idsByName = DB::table('planning_categories')->pluck('id', 'name')
+            ->mapWithKeys(fn (mixed $id, string $name): array => [Str::lower($name) => (int) $id]);
+
+        return $this->legacy()->table('category_planning')->pluck('name', 'id')
+            ->map(fn (string $name): ?int => $idsByName->get(Str::lower(mb_trim($name))))
+            ->filter()
+            ->all();
     }
 
     /**

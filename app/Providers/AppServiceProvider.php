@@ -91,7 +91,8 @@ final class AppServiceProvider extends ServiceProvider
     {
         Table::configureUsing(function (Table $table): void {
             $table->striped()
-                ->deferLoading();
+                ->deferLoading()
+                ->defaultPaginationPageOption(50);
         });
     }
 

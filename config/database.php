@@ -95,13 +95,13 @@ return [
          * Read-only source for `php artisan app:import-legacy` (the Symfony apptravaux database).
          */
         'legacy' => [
-            'driver' => 'mariadb',
-            'host' => env('LEGACY_DB_HOST', env('DB_HOST', '127.0.0.1')),
-            'port' => env('LEGACY_DB_PORT', env('DB_PORT', '3306')),
-            'database' => env('LEGACY_DB_DATABASE', 'apptravaux'),
-            'username' => env('LEGACY_DB_USERNAME', env('DB_USERNAME', 'root')),
-            'password' => env('LEGACY_DB_PASSWORD', env('DB_PASSWORD', '')),
-            'unix_socket' => env('LEGACY_DB_SOCKET', env('DB_SOCKET', '')),
+            'driver' => env('DB_OLD_CONNECTION', 'mariadb'),
+            'host' => env('DB_OLD_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DB_OLD_PORT', env('DB_PORT', '3306')),
+            'database' => env('DB_OLD_DATABASE', 'apptravaux'),
+            'username' => env('DB_OLD_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('DB_OLD_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('DB_OLD_SOCKET', env('DB_SOCKET', '')),
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',

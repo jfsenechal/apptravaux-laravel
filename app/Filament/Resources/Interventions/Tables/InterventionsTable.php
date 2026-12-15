@@ -37,12 +37,11 @@ final class InterventionsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->defaultSort(fn(Builder $query): Builder => $query
+            ->defaultSort(fn (Builder $query): Builder => $query
                 ->orderByDesc(
                     Priority::query()->select('level')->whereColumn('priorities.id', 'interventions.priority_id')
                 )
                 ->orderBy('introduced_on'))
-            ->defaultPaginationPageOption(50)
             ->columns([
                 TextColumn::make('id')
                     ->label('N°')
@@ -53,11 +52,11 @@ final class InterventionsTable
                     ->searchable(['title', 'description', 'assignment'])
                     ->sortable()
                     ->limit(60)
-                    ->description(fn(Intervention $record): ?string => $record->building?->name),
+                    ->description(fn (Intervention $record): ?string => $record->building?->name),
                 TextColumn::make('priority.name')
                     ->label('Priorité')
                     ->badge()
-                    ->color(fn(Intervention $record): string => match ($record->priority->level) {
+                    ->color(fn (Intervention $record): string => match ($record->priority->level) {
                         3 => 'danger',
                         1 => 'gray',
                         default => 'info',
@@ -124,14 +123,14 @@ final class InterventionsTable
                         DatePicker::make('from')->label('Introduite entre le'),
                         DatePicker::make('until')->label('et le'),
                     ])
-                    ->query(fn(Builder $query, array $data): Builder => $query
+                    ->query(fn (Builder $query, array $data): Builder => $query
                         ->when(
                             $data['from'] ?? null,
-                            fn(Builder $query, string $date): Builder => $query->whereDate('introduced_on', '>=', $date)
+                            fn (Builder $query, string $date): Builder => $query->whereDate('introduced_on', '>=', $date)
                         )
                         ->when(
                             $data['until'] ?? null,
-                            fn(Builder $query, string $date): Builder => $query->whereDate('introduced_on', '<=', $date)
+                            fn (Builder $query, string $date): Builder => $query->whereDate('introduced_on', '<=', $date)
                         )),
                 TernaryFilter::make('needs_visit')
                     ->label("Besoin d'une visite"),

@@ -51,7 +51,6 @@ final class PlanningEntryInfolist
                     ->columns(2)
                     ->schema([
                         TextEntry::make('period')->label('Période')->badge()->color('gray'),
-                        TextEntry::make('category.name')->label('Catégorie')->placeholder('—'),
                         IconEntry::make('is_eligible')->label('Éligible')->boolean(),
                         TextEntry::make('duration_minutes')
                             ->label('Durée (retour des ouvriers)')

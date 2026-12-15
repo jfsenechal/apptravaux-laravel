@@ -22,7 +22,7 @@ final class PlanningPdfController extends Controller
         return Pdf::view('pdf.planning', [
             'subject' => $request->subject(),
             'title' => $request->periodTitle(),
-            'entries' => $exports->entriesFor($request->category(), $request->team(), $from, $to),
+            'entries' => $exports->entriesFor($request->team(), $from, $to),
         ])
             ->landscape()
             ->format('a4')

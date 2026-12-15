@@ -20,7 +20,7 @@ final class PlanningXlsxController extends Controller
         [$from, $to] = $request->period();
 
         $path = $matrix->build(
-            $exports->entriesFor($request->category(), $request->team(), $from, $to),
+            $exports->entriesFor($request->team(), $from, $to),
             sprintf('Planning %s — %s', $request->subject(), $request->periodTitle()),
         );
 

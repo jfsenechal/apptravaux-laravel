@@ -38,11 +38,6 @@ final class PlanningEntryForm
                 Section::make('Tâche')
                     ->columns(2)
                     ->schema([
-                        Select::make('planning_category_id')
-                            ->label('Catégorie')
-                            ->relationship('category', 'name', fn (Builder $query): Builder => $query->orderBy('name'))
-                            ->required()
-                            ->preload(),
                         ToggleButtons::make('is_eligible')
                             ->label('Éligible')
                             ->helperText('Retour des ouvriers nécessaires')

@@ -12,7 +12,6 @@ use App\Models\Absence;
 use App\Models\Building;
 use App\Models\Employee;
 use App\Models\Place;
-use App\Models\PlanningCategory;
 use App\Models\PlanningEntry;
 use App\Models\Street;
 use App\Models\Team;
@@ -32,7 +31,6 @@ beforeEach(function () {
     $this->e2 = Employee::factory()->create(['last_name' => 'Martin', 'first_name' => 'Bruno']);
     $this->e3 = Employee::factory()->create(['last_name' => 'Zeller', 'first_name' => 'Chris']);
     $this->team->employees()->attach([$this->e1->id, $this->e2->id]);
-    $this->category = PlanningCategory::factory()->create(['name' => 'Ouvriers']);
 
     $this->planner = User::factory()->planning()->create();
     actingAs($this->planner);
@@ -61,7 +59,6 @@ function planningFormData(array $overrides = []): array
 
     return [
         'team_id' => $test->team->id,
-        'planning_category_id' => $test->category->id,
         'is_eligible' => true,
         'description' => 'Tonte du terrain de football',
         'location' => ['Rue du Parc 12'],
@@ -149,16 +146,10 @@ it('stores the entry with its date, period, employees and creator', function () 
         ->and($entry->employees->pluck('id')->sort()->values()->all())->toBe([$this->e1->id, $this->e3->id]);
 });
 
-it('stores the category', function () {
-    $category = PlanningCategory::factory()->create(['name' => 'Cimetières']);
+it('creates an entry without asking for a category', function () {
+    createPlanning()->assertHasNoFormErrors();
 
-    createPlanning(['planning_category_id' => $category->id])->assertHasNoFormErrors();
-
-    expect(PlanningEntry::query()->sole()->planning_category_id)->toBe($category->id);
-});
-
-it('requires a category', function () {
-    createPlanning(['planning_category_id' => null])->assertHasFormErrors(['planning_category_id' => 'required']);
+    expect(PlanningEntry::query()->sole()->planning_category_id)->toBeNull();
 });
 
 describe('eligibility', function () {
@@ -431,19 +422,6 @@ describe('filters', function () {
             ->assertCanNotSeeTableRecords([$march, $may]);
     });
 
-    it('filters by category', function () {
-        $category = PlanningCategory::factory()->create();
-        $withCategory = existingEntry('2026-04-10', [$this->e1], DayPeriod::Morning, ['planning_category_id' => $category->id]);
-        $withoutCategory = existingEntry('2026-04-10', [$this->e2], DayPeriod::Morning);
-
-        livewire(ListPlanningEntries::class)
-            ->loadTable()
-            ->filterTable('month', ['month' => null])
-            ->filterTable('category', $category->id)
-            ->assertCanSeeTableRecords([$withCategory])
-            ->assertCanNotSeeTableRecords([$withoutCategory]);
-    });
-
     it('filters by employee', function () {
         $withE3 = existingEntry('2026-04-10', [$this->e3], DayPeriod::Morning);
         $withoutE3 = existingEntry('2026-04-10', [$this->e1], DayPeriod::Morning);
@@ -460,7 +438,6 @@ describe('filters', function () {
 it('shows the description under the title with the location, team, workers and planning details', function () {
     $entry = existingEntry('2026-04-15', [$this->e1, $this->e2], DayPeriod::Afternoon, [
         'team_id' => $this->team->id,
-        'planning_category_id' => $this->category->id,
         'location' => 'Rue du Parc 12',
         'description' => 'Tonte du terrain de football',
     ]);
@@ -470,7 +447,7 @@ it('shows the description under the title with the location, team, workers and p
         ->assertSeeInOrder(["Tâche {$entry->id} — mercredi 15 avril 2026", 'Tonte du terrain de football'])
         ->assertSeeInOrder(['Lieux', 'Rue du Parc 12'])
         ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces verts', 'Dupont Alain', 'Martin Bruno'])
-        ->assertSeeInOrder(['Planification', 'Après-midi', 'Ouvriers', 'Encodé par']);
+        ->assertSeeInOrder(['Planification', 'Après-midi', 'Encodé par']);
 });
 
 describe('workers feedback', function () {

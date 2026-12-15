@@ -46,10 +46,6 @@ final class PlanningEntriesTable
                     ->placeholder('—')
                     ->sortable()
                     ->toggleable(),
-                TextColumn::make('category.name')
-                    ->label('Catégorie')
-                    ->placeholder('—')
-                    ->toggleable(),
                 TextColumn::make('description')
                     ->label('Description')
                     ->limit(60)
@@ -114,9 +110,6 @@ final class PlanningEntriesTable
                         $data['day'] ?? null,
                         fn (Builder $query, string $day): Builder => $query->whereDate('date', $day),
                     )),
-                SelectFilter::make('category')
-                    ->label('Catégorie')
-                    ->relationship('category', 'name'),
                 SelectFilter::make('employee')
                     ->label('Ouvrier')
                     ->relationship('employees', 'last_name')

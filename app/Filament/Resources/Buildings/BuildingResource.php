@@ -5,19 +5,13 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Buildings;
 
 use App\Filament\Resources\Buildings\Pages\ManageBuildings;
+use App\Filament\Resources\Buildings\Schemas\BuildingForm;
+use App\Filament\Resources\Buildings\Tables\BuildingsTable;
 use App\Models\Building;
 use BackedEnum;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
-use Filament\Forms\Components\ColorPicker;
-use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\ColorColumn;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use UnitEnum;
 
@@ -39,41 +33,12 @@ final class BuildingResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema
-            ->columns(1)
-            ->components([
-                TextInput::make('name')
-                    ->label('Nom')
-                    ->required()
-                    ->maxLength(255)
-                    ->unique(ignoreRecord: true),
-                ColorPicker::make('color')
-                    ->label('Couleur'),
-            ]);
+        return BuildingForm::configure($schema);
     }
 
     public static function table(Table $table): Table
     {
-        return $table
-            ->recordTitleAttribute('name')
-            ->defaultSort('name')
-            ->columns([
-                TextColumn::make('name')
-                    ->label('Nom')
-                    ->searchable()
-                    ->sortable(),
-                ColorColumn::make('color')
-                    ->label('Couleur'),
-            ])
-            ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
-            ]);
+        return BuildingsTable::configure($table);
     }
 
     public static function getPages(): array

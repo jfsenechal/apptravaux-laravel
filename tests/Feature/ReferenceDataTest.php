@@ -7,6 +7,7 @@ use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Domains\DomainResource;
 use App\Filament\Resources\Employees\EmployeeResource;
 use App\Filament\Resources\Employees\Pages\EditEmployee;
+use App\Filament\Resources\Employees\Pages\ViewEmployee;
 use App\Filament\Resources\Employees\RelationManagers\AbsencesRelationManager;
 use App\Filament\Resources\Interventions\InterventionResource;
 use App\Filament\Resources\PlanningCategories\Pages\ManagePlanningCategories;
@@ -32,6 +33,7 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
+use Filament\Actions\ViewAction;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Livewire\livewire;
@@ -164,6 +166,33 @@ it('adds and removes workers of a team', function () {
         ->and($removed->exists())->toBeTrue();
 });
 
+it('shows a team with its workers', function () {
+    $team = Team::factory()->create(['name' => 'Equipe Voirie']);
+    $team->employees()->attach([
+        Employee::factory()->create(['last_name' => 'PETIT', 'first_name' => 'Stany'])->id,
+        Employee::factory()->create(['last_name' => 'MALCORPS', 'first_name' => 'Fabrice'])->id,
+    ]);
+
+    livewire(ManageTeams::class)
+        ->loadTable()
+        ->mountAction(TestAction::make(ViewAction::class)->table($team))
+        ->assertMountedActionModalSee(['Equipe Voirie', 'MALCORPS Fabrice', 'PETIT Stany']);
+});
+
+it('shows a worker with their teams and absences', function () {
+    $employee = Employee::factory()->create(['last_name' => 'MALCORPS']);
+    $employee->teams()->attach(Team::factory()->create(['name' => 'Equipe Voirie']));
+    $employee->absences()->create(['reason' => 'Congé annuel', 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-05']);
+
+    livewire(ViewEmployee::class, ['record' => $employee->id])
+        ->assertOk()
+        ->assertSee(['MALCORPS', 'Equipe Voirie']);
+
+    livewire(AbsencesRelationManager::class, ['ownerRecord' => $employee, 'pageClass' => ViewEmployee::class])
+        ->loadTable()
+        ->assertSee('Congé annuel');
+});
+
 it('refuses to delete a team used by the planning', function () {
     $team = Team::factory()->create();
     PlanningEntry::factory()->create(['team_id' => $team->id]);
@@ -187,6 +216,7 @@ it('renders every resource page for an admin', function (string $url) {
     'employees' => fn () => EmployeeResource::getUrl('index'),
     'employee create' => fn () => EmployeeResource::getUrl('create'),
     'employee edit' => fn () => EmployeeResource::getUrl('edit', ['record' => Employee::factory()->create()]),
+    'employee view' => fn () => EmployeeResource::getUrl('view', ['record' => Employee::factory()->create()]),
     'priorities' => fn () => PriorityResource::getUrl('index'),
     'categories' => fn () => CategoryResource::getUrl('index'),
     'domains' => fn () => DomainResource::getUrl('index'),

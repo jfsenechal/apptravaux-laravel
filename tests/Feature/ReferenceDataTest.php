@@ -13,10 +13,7 @@ use App\Filament\Resources\Interventions\InterventionResource;
 use App\Filament\Resources\PlanningCategories\Pages\ManagePlanningCategories;
 use App\Filament\Resources\PlanningCategories\PlanningCategoryResource;
 use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
-use App\Filament\Resources\Priorities\PriorityResource;
 use App\Filament\Resources\Services\ServiceResource;
-use App\Filament\Resources\Statuses\Pages\ManageStatuses;
-use App\Filament\Resources\Statuses\StatusResource;
 use App\Filament\Resources\Teams\Pages\ManageTeams;
 use App\Filament\Resources\Teams\TeamResource;
 use App\Filament\Resources\Users\UserResource;
@@ -26,7 +23,6 @@ use App\Models\Employee;
 use App\Models\Intervention;
 use App\Models\PlanningCategory;
 use App\Models\PlanningEntry;
-use App\Models\Status;
 use App\Models\Team;
 use App\Models\User;
 use Filament\Actions\CreateAction;
@@ -43,7 +39,6 @@ it('forbids reference data and users to non-admins', function (string $url) {
 
     $this->get($url)->assertForbidden();
 })->with([
-    'statuses' => fn () => StatusResource::getUrl('index'),
     'planning categories' => fn () => PlanningCategoryResource::getUrl('index'),
     'users' => fn () => UserResource::getUrl('index'),
 ]);
@@ -58,51 +53,6 @@ it('lets planning users browse teams and villages without managing them', functi
     'teams' => [ManageTeams::class, TeamResource::class],
     'villages' => [ManageVillages::class, VillageResource::class],
 ]);
-
-it('creates a status', function () {
-    livewire(ManageStatuses::class)
-        ->callAction(CreateAction::class, data: ['name' => 'En attente', 'position' => 4, 'is_initial' => false])
-        ->assertHasNoFormErrors();
-
-    expect(Status::query()->where('name', 'En attente')->sole()->position)->toBe(4);
-});
-
-it('requires a unique status name', function () {
-    $status = Status::factory()->create(['name' => 'Nouveau']);
-
-    livewire(ManageStatuses::class)
-        ->callAction(CreateAction::class, data: ['name' => 'Nouveau', 'position' => 1])
-        ->assertHasFormErrors(['name' => 'unique']);
-
-    livewire(ManageStatuses::class)
-        ->loadTable()
-        ->callAction(TestAction::make(EditAction::class)->table($status), data: ['name' => 'Nouveau', 'position' => 2])
-        ->assertHasNoFormErrors();
-
-    expect($status->refresh()->position)->toBe(2);
-});
-
-it('refuses to delete a status in use', function () {
-    $status = Status::factory()->create();
-    Intervention::factory()->create(['status_id' => $status->id]);
-
-    livewire(ManageStatuses::class)
-        ->loadTable()
-        ->callAction(TestAction::make(DeleteAction::class)->table($status))
-        ->assertNotified('Impossible de supprimer : élément utilisé.');
-
-    $this->assertModelExists($status);
-});
-
-it('deletes an unused status', function () {
-    $status = Status::factory()->create();
-
-    livewire(ManageStatuses::class)
-        ->loadTable()
-        ->callAction(TestAction::make(DeleteAction::class)->table($status));
-
-    $this->assertModelMissing($status);
-});
 
 describe('planning categories', function () {
     it('creates, renames and deletes a planning category', function () {
@@ -217,7 +167,6 @@ it('renders every resource page for an admin', function (string $url) {
     'employee create' => fn () => EmployeeResource::getUrl('create'),
     'employee edit' => fn () => EmployeeResource::getUrl('edit', ['record' => Employee::factory()->create()]),
     'employee view' => fn () => EmployeeResource::getUrl('view', ['record' => Employee::factory()->create()]),
-    'priorities' => fn () => PriorityResource::getUrl('index'),
     'categories' => fn () => CategoryResource::getUrl('index'),
     'domains' => fn () => DomainResource::getUrl('index'),
     'services' => fn () => ServiceResource::getUrl('index'),

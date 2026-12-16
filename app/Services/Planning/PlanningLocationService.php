@@ -63,7 +63,7 @@ final readonly class PlanningLocationService
     /**
      * @return Collection<int, non-empty-string>
      */
-    private function split(?string $locations): Collection
+    public function split(?string $locations): Collection
     {
         return collect(explode(mb_trim(PlanningEntry::LOCATION_SEPARATOR), (string) $locations))
             ->map(fn (string $location): string => Str::squish($location))

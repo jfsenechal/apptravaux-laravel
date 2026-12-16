@@ -48,4 +48,17 @@ final class PlanningConflictService
             fn (Employee $employee): array => ['employee' => $employee, 'entry' => $entry],
         ))->values();
     }
+
+    /**
+     * @param  Collection<int, array{employee: Employee, entry: PlanningEntry}>  $conflicts
+     */
+    public function describe(Collection $conflicts): string
+    {
+        return 'Chevauchement : '.$conflicts->take(5)->map(fn (array $conflict): string => sprintf(
+            '%s avec la tâche n°%d (%s)',
+            $conflict['employee']->full_name,
+            $conflict['entry']->id,
+            $conflict['entry']->period->getLabel(),
+        ))->implode(' ; ');
+    }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Employees\Pages;
 
+use App\Filament\Resources\Employees\Actions\GenerateEmployeePinAction;
+use App\Filament\Resources\Employees\Actions\RevokeEmployeePinAction;
 use App\Filament\Resources\Employees\EmployeeResource;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -17,6 +19,8 @@ final class ViewEmployee extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            GenerateEmployeePinAction::make(),
+            RevokeEmployeePinAction::make(),
             EditAction::make()
                 ->icon(Heroicon::PencilSquare),
             DeleteAction::make()

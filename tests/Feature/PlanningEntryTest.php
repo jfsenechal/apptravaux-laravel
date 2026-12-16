@@ -577,3 +577,20 @@ describe('workers feedback', function () {
             ->assertActionHidden('feedback');
     });
 });
+
+it('shows who sent the feedback until a planner corrects it from the panel', function () {
+    $entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning, [
+        'duration_minutes' => 60,
+        'feedback_employee_id' => $this->e1->id,
+    ]);
+
+    livewire(ViewPlanningEntry::class, ['record' => $entry->id])
+        ->assertSee('Retour envoyé par')
+        ->callAction('feedback', ['date' => '2026-04-15', 'duration_minutes' => 90])
+        ->assertHasNoFormErrors()
+        ->assertDontSee('Retour envoyé par');
+
+    expect($entry->refresh())
+        ->duration_minutes->toBe(90)
+        ->feedback_employee_id->toBeNull();
+});

@@ -6,16 +6,29 @@ namespace App\Models;
 
 use Carbon\CarbonInterface;
 use Database\Factories\EmployeeFactory;
+use Illuminate\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Laravel\Sanctum\HasApiTokens;
 
-final class Employee extends Model
+/**
+ * Workers have no user account: they sign in to the mobile app with a PIN (see EmployeePinService).
+ */
+final class Employee extends Model implements AuthenticatableContract
 {
     /** @use HasFactory<EmployeeFactory> */
-    use HasFactory;
+    use Authenticatable, HasApiTokens, HasFactory;
+
+    /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'pin_hash',
+    ];
 
     /**
      * @return BelongsToMany<Team, $this>
@@ -39,6 +52,11 @@ final class Employee extends Model
     public function planningEntries(): BelongsToMany
     {
         return $this->belongsToMany(PlanningEntry::class);
+    }
+
+    public function hasPin(): bool
+    {
+        return $this->pin_hash !== null;
     }
 
     public function isAbsentOn(CarbonInterface $date): bool

@@ -72,6 +72,9 @@ final class PlanningEntryInfolist
                             ->formatStateUsing(fn (int $state): string => PlanningEntry::formatMinutes($state))
                             ->placeholder('En attente')
                             ->visible(fn (PlanningEntry $record): bool => $record->is_eligible),
+                        TextEntry::make('feedbackEmployee.full_name')
+                            ->label('Retour envoyé par')
+                            ->visible(fn (PlanningEntry $record): bool => $record->feedback_employee_id !== null),
                         TextEntry::make('creator.name')->label('Encodé par'),
                         TextEntry::make('created_at')->label('Créée le')->dateTime('d/m/Y H:i'),
                     ]),

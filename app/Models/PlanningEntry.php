@@ -8,6 +8,8 @@ use App\Enums\DayPeriod;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\PlanningEntryFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -67,9 +69,51 @@ final class PlanningEntry extends Model
         return $this->belongsToMany(Intervention::class);
     }
 
+    /**
+     * The worker who sent the feedback from the mobile app, null when a planner entered it.
+     *
+     * @return BelongsTo<Employee, $this>
+     */
+    public function feedbackEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'feedback_employee_id');
+    }
+
     public function hasFeedback(): bool
     {
         return $this->duration_minutes !== null;
+    }
+
+    /**
+     * Workers only see the tasks they are assigned to; planners see the whole planning.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function visibleTo(Builder $query, User|Employee $viewer): void
+    {
+        if ($viewer instanceof Employee) {
+            $query->whereHas('employees', fn (Builder $employees): Builder => $employees->whereKey($viewer->id));
+
+            return;
+        }
+
+        if (! $viewer->canUsePlanning()) {
+            $query->whereRaw('1 = 0');
+        }
+    }
+
+    /**
+     * Eligible tasks whose day has come and whose real duration is still unknown.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function awaitingFeedback(Builder $query): void
+    {
+        $query->where('is_eligible', true)
+            ->whereNull('duration_minutes')
+            ->where('date', '<=', today()->toDateString());
     }
 
     /**

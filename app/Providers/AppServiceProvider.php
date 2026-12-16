@@ -27,12 +27,17 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Table;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Symfony\Component\HttpFoundation\Response;
 
 final class AppServiceProvider extends ServiceProvider
 {
@@ -46,6 +51,7 @@ final class AppServiceProvider extends ServiceProvider
         $this->configureAuthentication();
         $this->configurePolicies();
         $this->configurePasswords();
+        $this->configureRateLimiting();
         $this->configureCreateAction();
         $this->configureTable();
         $this->configureRichEditor();
@@ -72,6 +78,24 @@ final class AppServiceProvider extends ServiceProvider
         Password::defaults(fn (): Password => app()->isProduction()
             ? Password::min(12)->letters()->mixedCase()->numbers()->symbols()->max(255)->uncompromised()
             : Password::min(12)->max(255));
+    }
+
+    /**
+     * Only the failed logins count: the workers of a depot share the same IP address.
+     */
+    private function configureRateLimiting(): void
+    {
+        $failed = fn (Response $response): bool => $response->getStatusCode() === Response::HTTP_UNPROCESSABLE_ENTITY;
+
+        RateLimiter::for('pin-login', fn (Request $request): array => [
+            Limit::perMinute(5)->by('minute:'.$request->ip())->after($failed),
+            Limit::perHour(30)->by('hour:'.$request->ip())->after($failed),
+        ]);
+
+        RateLimiter::for('password-login', fn (Request $request): array => [
+            Limit::perMinute(5)->by(Str::lower((string) $request->input('username')).'|'.$request->ip())->after($failed),
+            Limit::perMinute(30)->by($request->ip())->after($failed),
+        ]);
     }
 
     private function configurePolicies(): void

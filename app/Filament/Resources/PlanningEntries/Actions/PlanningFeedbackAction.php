@@ -50,6 +50,7 @@ final class PlanningFeedbackAction
                 $record->update([
                     'date' => $data['date'],
                     'duration_minutes' => (int) $data['duration_minutes'],
+                    'feedback_employee_id' => null,
                 ]);
 
                 Notification::make()->success()->title('Retour enregistré.')->send();

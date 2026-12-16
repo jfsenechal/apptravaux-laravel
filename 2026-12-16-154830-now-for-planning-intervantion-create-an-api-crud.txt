@@ -1,0 +1,591 @@
+ ▐▛███▛█   Claude Code v2.1.348
+▝▜██████▀  Opus 5.5 · Claude Pro
+ ▝▝   ▝▝   /var/www/apptravaux-laravel
+
+
+❯ now for planning intervantion, create an api crud, the final purpose it is to 
+  use in an android app                                                         
+  the workers can see planning                                                  
+  and return info about eligible task                                           
+
+● I'll start with the project's rules and how planning and interventions are
+  modelled today.
+
+  Called laravel-boost, ran 9 shell commands (ctrl+o to expand)
+
+● Before designing the login, I need to check whether workers already have user
+  accounts, because nothing in the schema links employees to users.
+
+  Called laravel-boost (ctrl+o to expand)
+
+● Answered Claude's questions:
+  ⎿  · How should workers log in to the Android app? Employees aren't linked to 
+     user accounts today: only 5 of the 55 employees have a user with a matching
+     name. → pin code per worker, no need name, users can also login
+     · Can I add the laravel/sanctum package? It is Laravel's official token 
+     authentication for mobile apps, and the project has no API authentication 
+     yet. → Yes, add Sanctum (Recommended)
+     · Which tasks should a worker see in the app? → Only their own tasks 
+     (Recommended)
+     · Who should be able to create, edit and delete tasks through the API? → 
+     Planners only (Recommended)
+
+● Each worker will get a PIN that identifies them alone, with password login
+  still available and write access limited to planners. I still need to check
+  whether users have two-factor authentication, so the API login can't skip it. 
+  · summary
+
+● Bash(cd /var/www/apptravaux-laravel; grep -n 'APP_ENV\|DB_CONNECTION\|APP_URL'
+      .env; cat app/Providers/Filament/AdminPanelProvider.php
+      app/Policies/EmployeePolicy.ph…)
+  ⎿  2:APP_ENV=local
+     5:APP_URL=http://localhost
+     23:DB_CONNECTION=mariadb
+     … +595 lines (ctrl+o to expand)
+  ⎿  Updated composer.json +1
+      17          "directorytree/ldaprecord": "^4.1",
+      18          "filament/filament": "^5.0",
+      19          "laravel/framework": "^13.0",
+      20 +        "laravel/sanctum": "^4.5",                             
+      21          "laravel/tinker": "^3.0",
+      22          "nunomaduro/essentials": "^1.2",
+      23          "openspout/openspout": "^4.33",
+  ⎿  Updated composer.lock +65 -1
+       4          "Read more about it at https://getcomposer.org/doc/01-b
+          asic-usage.md#installing-dependencies",
+       5          "This file is @generated automatically"
+       6      ],
+       7 -    "content-hash": "73f8fdff919dd81317cd0522d9adec8d",        
+       7 +    "content-hash": "aebc12edbb16cee6f3d3eef393371716",        
+       8      "packages": [
+       9          {
+      10              "name": "anourvalar/eloquent-serialize",
+     ...
+      2614              "time": "2026-12-07T15:51:45+00:00"
+      2615          },
+      2616          {
+      2617 +            "name": "laravel/sanctum",                       
+      2618 +            "version": "v4.5.0",                             
+      2619 +            "source": {                                      
+      2620 +                "type": "git",                               
+      2621 +                "url": "https://github.com/laravel/sanctum.gi
+           +t",                                                          
+      2622 +                "reference": "a8f7ef1bd5f8b78159effa1ffae851b
+           +0dc72cd8b"                                                   
+      2623 +            },                                               
+      2624 +            "dist": {                                        
+      2625 +                "type": "zip",                               
+      2626 +                "url": "https://api.github.com/repos/laravel/
+           +sanctum/zipball/a8f7ef1bd5f8b78159effa1ffae851b0dc72cd8b",   
+      2627 +                "reference": "a8f7ef1bd5f8b78159effa1ffae851b
+           +0dc72cd8b",                                                  
+      2628 +                "shasum": ""                                 
+      2629 +            },                                               
+      2630 +            "require": {                                     
+      2631 +                "ext-json": "*",                             
+      2632 +                "illuminate/console": "^12.0|^13.0",         
+      2633 +                "illuminate/contracts": "^12.0|^13.0",       
+      2634 +                "illuminate/database": "^12.0|^13.0",        
+      2635 +                "illuminate/support": "^12.0|^13.0",         
+      2636 +                "php": "^8.2",                               
+      2637 +                "symfony/console": "^7.0|^8.0"               
+      2638 +            },                                               
+      2639 +            "require-dev": {                                 
+      2640 +                "jasonmccreary/double": "^1.0",              
+      2641 +                "mockery/mockery": "^1.6",                   
+      2642 +                "orchestra/testbench": "^10.8|^11.0",        
+      2643 +                "phpstan/phpstan": "^1.10"                   
+      2644 +            },                                               
+      2645 +            "type": "library",                               
+     … +38 lines (ctrl+o to expand)
+  ⎿  (timeout 5m)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The suite has 4 failures before I've written any code. I'll check whether they
+  come from the Sanctum install or were already there, and read the rule files
+  that apply.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Without Sanctum, every test errored, likely from a stale manifest after
+  --no-scripts, so the comparison isn't valid. I'm restoring a clean state and
+  then examining the 4 failures directly. · summary
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● Adding Sanctum left the lock file otherwise unchanged; the 4 existing failures
+  in navigation and user-table rendering will serve as the baseline. Two things
+  to handle: API password login must enforce app-based 2FA, and workload
+  warnings must be kept from workers because they include a colleague's absence
+  reason. · summary
+
+● Bash(cd /var/www/apptravaux-laravel
+      grep -n 'function after\|afterCallback' -r
+      vendor/laravel/framework/src/Illuminate/Cache/RateLimiting/Limit.php
+      vendor/laravel/fr…)
+  ⎿  vendor/laravel/framework/src/Illuminate/Routing/Middleware/ThrottleReq
+     uests.php:104:                    'afterCallback' => null,
+     vendor/laravel/framework/src/Illuminate/Routing/Middleware/ThrottleReq
+     … +193 lines (ctrl+o to expand)
+  ⎿  Created database/migrations/2026_12_16_143658_create_personal_access_t
+     okens_table.php +35
+       1 +<?php                                                          
+       2 +                                                               
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5 +use Illuminate\Database\Migrations\Migration;                  
+       6 +use Illuminate\Database\Schema\Blueprint;                      
+       7 +use Illuminate\Support\Facades\Schema;                         
+       8 +                                                               
+       9 +return new class extends Migration                             
+      10 +{                                                              
+      11 +    /**                                                        
+      12 +     * Run the migrations.                                     
+      13 +     */                                                        
+      14 +    public function up(): void                                 
+      15 +    {                                                          
+      16 +        Schema::create('personal_access_tokens', function (Blue
+         +print $table) {                                                
+      17 +            $table->id();                                      
+      18 +            $table->morphs('tokenable');                       
+      19 +            $table->text('name');                              
+      20 +            $table->string('token', 64)->unique();             
+      21 +            $table->text('abilities')->nullable();             
+      22 +            $table->timestamp('last_used_at')->nullable();     
+      23 +            $table->timestamp('expires_at')->nullable()->index(
+         +);                                                             
+      24 +            $table->timestamps();                              
+      25 +        });                                                    
+      26 +    }                                                          
+      27 +                                                               
+      28 +    /**                                                        
+      29 +     * Reverse the migrations.                                 
+      30 +     */                                                        
+      31 +    public function down(): void                               
+      32 +    {                                                          
+      33 +        Schema::dropIfExists('personal_access_tokens');        
+      34 +    }                                                          
+      35 +};                                                             
+  ⎿  Created database/migrations/2026_12_16_143659_add_pin_hash_to_employee
+     s_table.php +25
+       1 +<?php                                                          
+       2 +                                                               
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5 +use Illuminate\Database\Migrations\Migration;                  
+       6 +use Illuminate\Database\Schema\Blueprint;                      
+       7 +use Illuminate\Support\Facades\Schema;                         
+       8 +                                                               
+       9 +return new class() extends Migration                           
+      10 +{                                                              
+      11 +    public function up(): void                                 
+      12 +    {                                                          
+      13 +        Schema::table('employees', function (Blueprint $table):
+         + void {                                                        
+      14 +            $table->string('pin_hash', 64)->nullable()->unique(
+         +)->after('first_name');                                        
+      15 +        });                                                    
+      16 +    }                                                          
+      17 +                                                               
+      18 +    public function down(): void                               
+      19 +    {                                                          
+      20 +        Schema::table('employees', function (Blueprint $table):
+         + void {                                                        
+      21 +            $table->dropUnique(['pin_hash']);                  
+      22 +            $table->dropColumn('pin_hash');                    
+      23 +        });                                                    
+      24 +    }                                                          
+      25 +};                                                             
+  ⎿  Updated app/Models/Employee.php +20 -2
+       6 
+       7  use Carbon\CarbonInterface;
+       8  use Database\Factories\EmployeeFactory;
+       9 +use Illuminate\Auth\Authenticatable;                           
+      10 +use Illuminate\Contracts\Auth\Authenticatable as Authenticatabl
+         +eContract;                                                     
+      11  use Illuminate\Database\Eloquent\Casts\Attribute;
+      12  use Illuminate\Database\Eloquent\Factories\HasFactory;
+      13  use Illuminate\Database\Eloquent\Model;
+      14  use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+      15  use Illuminate\Database\Eloquent\Relations\HasMany;
+      16 +use Laravel\Sanctum\HasApiTokens;                              
+      17 
+      15 -final class Employee extends Model                             
+      18 +/**                                                            
+      19 + * Workers have no user account: they sign in to the mobile app
+         + with a PIN (see EmployeePinService).                          
+      20 + */                                                            
+      21 +final class Employee extends Model implements AuthenticatableCo
+         +ntract                                                         
+      22  {
+      23      /** @use HasFactory<EmployeeFactory> */
+      18 -    use HasFactory;                                            
+      24 +    use Authenticatable, HasApiTokens, HasFactory;             
+      25 
+      26      /**
+      27 +     * @var list<string>                                       
+      28 +     */                                                        
+      29 +    protected $hidden = [                                      
+      30 +        'pin_hash',                                            
+      31 +    ];                                                         
+      32 +                                                               
+      33 +    /**                                                        
+      34       * @return BelongsToMany<Team, $this>
+      35       */
+      36      public function teams(): BelongsToMany
+     ...
+      54          return $this->belongsToMany(PlanningEntry::class);
+      55      }
+      56 
+      57 +    public function hasPin(): bool                             
+      58 +    {                                                          
+      59 +        return $this->pin_hash !== null;                       
+      60 +    }                                                          
+     … +4 lines (ctrl+o to expand)
+  ⎿  Updated app/Models/User.php +2 -1
+      17  use Illuminate\Database\Eloquent\Relations\HasMany;
+      18  use Illuminate\Foundation\Auth\User as Authenticatable;
+      19  use Illuminate\Notifications\Notifiable;
+      20 +use Laravel\Sanctum\HasApiTokens;                              
+      21 
+      22  final class User extends Authenticatable implements FilamentUse
+          r, HasAppAuthentication, HasAppAuthenticationRecovery
+      23  {
+      24      /** @use HasFactory<UserFactory> */
+      24 -    use HasFactory, Notifiable;                                
+      25 +    use HasApiTokens, HasFactory, Notifiable;                  
+      26 
+      27      /**
+      28       * @var array<string, mixed>
+  ⎿  Updated app/Models/PlanningEntry.php +34
+       8  use Carbon\CarbonImmutable;
+       9  use Carbon\CarbonInterface;
+      10  use Database\Factories\PlanningEntryFactory;
+      11 +use Illuminate\Database\Eloquent\Attributes\Scope;             
+      12 +use Illuminate\Database\Eloquent\Builder;                      
+      13  use Illuminate\Database\Eloquent\Casts\Attribute;
+      14  use Illuminate\Database\Eloquent\Factories\HasFactory;
+      15  use Illuminate\Database\Eloquent\Model;
+     ...
+       75      }
+       76 
+       77      /**
+       78 +     * Workers only see the tasks they are assigned to; planne
+          +rs see the whole planning.                                    
+       79 +     *                                                        
+       80 +     * @param  Builder<self>  $query                          
+       81 +     */                                                       
+       82 +    #[Scope]                                                  
+       83 +    protected function visibleTo(Builder $query, User|Employee
+          + $viewer): void                                               
+       84 +    {                                                         
+       85 +        if ($viewer instanceof Employee) {                    
+       86 +            $query->whereHas('employees', fn (Builder $employe
+          +es): Builder => $employees->whereKey($viewer->id));           
+       87 +                                                              
+       88 +            return;                                           
+       89 +        }                                                     
+       90 +                                                              
+       91 +        if (! $viewer->canUsePlanning()) {                    
+       92 +            $query->whereRaw('1 = 0');                        
+       93 +        }                                                     
+       94 +    }                                                         
+       95 +                                                              
+       96 +    /**                                                       
+       97 +     * Eligible tasks whose day has come and whose real durati
+          +on is still unknown.                                          
+       98 +     *                                                        
+       99 +     * @param  Builder<self>  $query                          
+      100 +     */                                                       
+      101 +    #[Scope]                                                  
+      102 +    protected function awaitingFeedback(Builder $query): void 
+      103 +    {                                                         
+      104 +        $query->where('is_eligible', true)                    
+      105 +            ->whereNull('duration_minutes')                   
+      106 +            ->where('date', '<=', today()->toDateString());   
+     … +6 lines (ctrl+o to expand)
+  ⎿  … +26 files changed
+     app/Policies/PlanningEntryPolicy.php
+     app/Services/EmployeePinService.php
+     app/Services/Planning/PlanningEntryService.php
+     +23 more
+  ⎿  (timeout 10m)
+
+● The real failures share one cause: a request without a token is treated as
+  logged in. That could be a security hole or a test setup detail, so I need to
+  know which.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Sanctum's session fallback is only a test-setup artifact, since the base class
+  logs in an admin before each test. I'm turning that fallback off so the
+  Android tests run against real tokens. · summary
+
+● Bash(cd /var/www/apptravaux-laravel
+      cat > config/sanctum.php <<'E'…)
+  ⎿  {"tool":"pint","result":"passed"}   FAILED  Tests\Feature\Filament\Pag
+     es\PlanningEligibilityTest > it is link…
+        FAILED  Tests\Feature\Filament\Resources\UserResourceTest > it can
+     … +26 lines (ctrl+o to expand)
+  ⎿  Created config/sanctum.php +20
+  ⎿  (a git step in this command can move the working tree, so these may be
+     its changes, not edits) (ctrl+o to expand)
+  ⎿  (timeout 10m)
+
+● All API tests pass; the 4 failures also occur on your original code, so they
+  predate my changes. Next I'll run two additive migrations on your local
+  database so the employee page, which now reads the new PIN column, keeps
+  working. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● The planning API is ready for the Android app. Workers can log in with a PIN,
+  see their own tasks and send feedback on eligible ones, and planners get full
+  CRUD. All the new API tests pass.
+
+  The full suite still has 4 failures, in PlanningEligibilityTest and
+  UserResourceTest. The same 4 fail on your original code, so I left them alone.
+  Nothing is committed. I ran the two new migrations on your local database;
+  production will need them too.
+
+  Endpoints (/api/v1)
+
+  ┌───────────────────────────────────────┬──────────┬──────────────────────┐
+  │            Method and path            │   Who    │       Purpose        │
+  ├───────────────────────────────────────┼──────────┼──────────────────────┤
+  │ POST /login/pin                       │ worker   │ pin, device_name →   │
+  │                                       │          │ token                │
+  ├───────────────────────────────────────┼──────────┼──────────────────────┤
+  │                                       │          │ username, password,  │
+  │ POST /login/password                  │ user     │ device_name (+ code  │
+  │                                       │          │ if they use 2FA) →   │
+  │                                       │          │ token                │
+  ├───────────────────────────────────────┼──────────┼──────────────────────┤
+  │ GET /me, POST /logout                 │ both     │ Current account,     │
+  │                                       │          │ sign out             │
+  ├───────────────────────────────────────┼──────────┼──────────────────────┤
+  │ GET /planning-entries?from=&to=       │ both     │ Workers only get     │
+  │                                       │          │ their own tasks      │
+  ├───────────────────────────────────────┼──────────┼──────────────────────┤
+  │ GET                                   │          │ Eligible tasks, up   │
+  │ /planning-entries?awaiting_feedback=1 │ both     │ to today, with no    │
+  │                                       │          │ feedback yet         │
+  ├───────────────────────────────────────┼──────────┼──────────────────────┤
+  │ GET /planning-entries/{id}            │ both     │ One task             │
+  ├───────────────────────────────────────┼──────────┼──────────────────────┤
+  │                                       │          │ date,                │
+  │ PUT /planning-entries/{id}/feedback   │ both     │ duration_minutes,    │
+  │                                       │          │ eligible tasks only  │
+  ├───────────────────────────────────────┼──────────┼──────────────────────┤
+  │                                       │          │ Same overlap and     │
+  │ POST, PUT, DELETE /planning-entries   │ planners │ ownership rules as   │
+  │                                       │          │ the panel            │
+  ├───────────────────────────────────────┼──────────┼──────────────────────┤
+  │                                       │          │ Teams, workers,      │
+  │ GET /planning-options                 │ planners │ periods and places   │
+  │                                       │          │ for the form         │
+  └───────────────────────────────────────┴──────────┴──────────────────────┘
+
+  The app sends the token as Authorization: Bearer …. Each task includes a can
+  block, so the app knows which buttons to show.
+
+  How PINs work
+
+  - Creating one: on an employee's page in the panel, click Générer un code PIN.
+    The PIN is 8 digits and is shown only once. You do this worker by worker.
+  - Lost phone: generating a new PIN or removing it signs out all of that
+    worker's devices.
+  - Guessing: failed attempts are limited per IP address. Successful logins
+    don't count, so a depot sharing one connection isn't blocked.
+
+  Good to know
+
+  - Tokens last 180 days. Changing APP_KEY would invalidate every PIN.
+  - Workers don't receive the workload warnings, because those show colleagues'
+    absence reasons.
+  - Feedback doesn't record which worker sent it, and a coworker on the same
+    task can overwrite it.
+  - Linking interventions to a task still only works in the panel.
+  - None of the 15,592 tasks in your local database is marked eligible, so
+    workers will have nothing to report on until planners mark some.
+  - Composer reported 32 security advisories across 7 installed packages. Run
+    composer audit for the list.
+
+  Do you want feedback to record which worker sent it? It's a small addition,
+  and easier to make before the app is in use.
+
+✻ Worked for 7m 26s · done 3:38 PM
+
+❯ yes, record which worker sent the feedback                                    
+
+● I'll store the worker on the task and show it in the API and on the panel's
+  task page. If a planner enters or corrects the feedback, the worker's name
+  will be cleared, so nobody is credited with a figure they didn't send.
+
+● Bash(cd /var/www/apptravaux-laravel
+      php artisan make:migration add_feedback_employee_to_planning_entries_table
+      --no-interaction | tail -1…)
+  ⎿  {
+       "tool": "pint",
+       "result": "passed"
+     … +54 lines (ctrl+o to expand)
+  ⎿  Created database/migrations/2026_12_16_144738_add_feedback_employee_to
+     _planning_entries_table.php +24
+       1 +<?php                                                          
+       2 +                                                               
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5 +use Illuminate\Database\Migrations\Migration;                  
+       6 +use Illuminate\Database\Schema\Blueprint;                      
+       7 +use Illuminate\Support\Facades\Schema;                         
+       8 +                                                               
+       9 +return new class() extends Migration                           
+      10 +{                                                              
+      11 +    public function up(): void                                 
+      12 +    {                                                          
+      13 +        Schema::table('planning_entries', function (Blueprint $
+         +table): void {                                                 
+      14 +            $table->foreignId('feedback_employee_id')->nullable
+         +()->after('duration_minutes')->constrained('employees')->nullOn
+         +Delete();                                                      
+      15 +        });                                                    
+      16 +    }                                                          
+      17 +                                                               
+      18 +    public function down(): void                               
+      19 +    {                                                          
+      20 +        Schema::table('planning_entries', function (Blueprint $
+         +table): void {                                                 
+      21 +            $table->dropConstrainedForeignId('feedback_employee
+         +_id');                                                         
+      22 +        });                                                    
+      23 +    }                                                          
+      24 +};                                                             
+  ⎿  Updated app/Models/PlanningEntry.php +10
+      69          return $this->belongsToMany(Intervention::class);
+      70      }
+      71 
+      72 +    /**                                                        
+      73 +     * The worker who sent the feedback from the mobile app, nu
+         +ll when a planner entered it.                                  
+      74 +     *                                                         
+      75 +     * @return BelongsTo<Employee, $this>                      
+      76 +     */                                                        
+      77 +    public function feedbackEmployee(): BelongsTo              
+      78 +    {                                                          
+      79 +        return $this->belongsTo(Employee::class, 'feedback_empl
+         +oyee_id');                                                     
+      80 +    }                                                          
+      81 +                                                               
+      82      public function hasFeedback(): bool
+      83      {
+      84          return $this->duration_minutes !== null;
+  ⎿  Updated app/Http/Controllers/Api/V1/PlanningFeedbackController.php +5
+     -1
+       7  use App\Http\Controllers\Controller;
+       8  use App\Http\Requests\Api\PlanningFeedbackRequest;
+       9  use App\Http\Resources\PlanningEntryResource;
+      10 +use App\Models\Employee;                                       
+      11  use App\Models\PlanningEntry;
+      12  use App\Models\User;
+      13  use App\Services\Planning\PlanningWorkloadService;
+     ...
+      19  {
+      20      public function update(PlanningFeedbackRequest $request, Pl
+          anningEntry $planningEntry, PlanningWorkloadService $workload):
+           PlanningEntryResource
+      21      {
+      22 +        $sender = $request->user();                            
+      23 +                                                               
+      24          $planningEntry->update([
+      25              'date' => $request->validated('date'),
+      26              'duration_minutes' => $request->integer('duration_m
+          inutes'),
+      27 +            'feedback_employee_id' => $sender instanceof Employ
+         +ee ? $sender->id : null,                                       
+      28          ]);
+      29 
+      30          $resource = new PlanningEntryResource($planningEntry);
+      31 
+      32          // The warnings give the reason of the absences: they a
+          re not for the workers.
+      29 -        return $request->user() instanceof User                
+      33 +        return $sender instanceof User                         
+      34              ? $resource->additional(['warnings' => $workload->w
+          arningsFor($planningEntry)])
+      35              : $resource;
+      36      }
+  ⎿  Updated app/Filament/Resources/PlanningEntries/Actions/PlanningFeedbac
+     kAction.php +1
+      50                  $record->update([
+      51                      'date' => $data['date'],
+      52                      'duration_minutes' => (int) $data['duration
+          _minutes'],
+      53 +                    'feedback_employee_id' => null,            
+      54                  ]);
+      55 
+      56                  Notification::make()->success()->title('Retour 
+          enregistré.')->send();
+  ⎿  Updated app/Http/Resources/PlanningEntryResource.php +4
+      37              'is_eligible' => $this->is_eligible,
+      38              'duration_minutes' => $this->duration_minutes,
+      39              'has_feedback' => $this->hasFeedback(),
+      40 +            'feedback_by' => $this->feedbackEmployee === null ?
+         + null : [                                                      
+      41 +                'id' => $this->feedbackEmployee->id,           
+      42 +                'name' => $this->feedbackEmployee->full_name,  
+      43 +            ],                                                 
+      44              'can' => [
+      45                  'update' => Gate::allows('update', $this->resou
+          rce),
+      46                  'delete' => Gate::allows('delete', $this->resou
+          rce),
+  ⎿  … +4 files changed
+     app/Http/Controllers/Api/V1/PlanningEntryController.php
+     app/Filament/Resources/PlanningEntries/Schemas/PlanningEntryInfolist.p
+     hp
+     tests/Feature/Api/PlanningEntryApiTest.php
+     +1 more
+  ⎿  (timeout 10m)
+
+● The behaviour works. PHPStan has one complaint: it assumes the signed-in
+  account is always a User. I'll declare the real type.
+
+● Bash(cd /var/www/apptravaux-laravel
+      python3 - <<'E'…)
+  ⎿  {
+       "tool": "pint",
+       "result": "passed"
+     … +8 lines (ctrl+o to expand)
+  ⎿  Updated app/Http/Controllers/Api/V1/PlanningFeedbackController.php +1
+      19  {
+      20      public function update(PlanningFeedbackRequest $request, Pl
+          anningEntry $planningEntry, PlanningWorkloadService $workload):
+           PlanningEntryResource
+      21      {
+      22 +        /** @var User|Employee $sender */                      
+      23          $sender = $request->user();
+      24 
+      25          $planningEntry->update([
+  ⎿  (timeout 5m)
+
+● Feedback now records which worker sent it. All planning and API tests pass;
+  the full suite still has only the same 4 failures as before.
+
+  - From the app: when a worker sends feedback, their name is saved on the task.
+    If a coworker on the same task sends feedback later, it replaces both the
+    figures and the name, so only the latest sender is kept.
+  - From a planner: if a planner enters or corrects feedback, in the panel or
+    through the API, the worker's name is cleared. That way nobody is credited
+    with a duration they didn't send.
+  - In the API: each task now has feedback_by, either { "id": 12, "name": 
+    "Dupont Alain" } or null.
+  - In the panel: the task page shows Retour envoyé par when a worker sent the
+    feedback.
+
+  If an employee is deleted, the feedback stays but the name is lost.
+
+  I ran the new migration on your local database, so production now has three to
+  run in total. Nothing is committed yet.
+
+✻ Cogitated for 1m 14s · done 3:48 PM

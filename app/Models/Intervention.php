@@ -100,6 +100,11 @@ final class Intervention extends Model
         return $this->hasMany(Document::class);
     }
 
+    public function label(): string
+    {
+        return sprintf('N°%d — %s', $this->id, $this->title);
+    }
+
     public function isCreatedBy(User $user): bool
     {
         return $this->user_id === $user->id;

@@ -52,6 +52,7 @@ final class LegacyImportService
      * @var list<string>
      */
     private const array IMPORTED_TABLES = [
+        'intervention_planning_entry',
         'employee_planning_entry',
         'planning_entries',
         'documents',

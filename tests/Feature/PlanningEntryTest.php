@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\DayPeriod;
+use App\Enums\Role;
+use App\Enums\WorkflowState;
+use App\Filament\Resources\Interventions\InterventionResource;
 use App\Filament\Resources\PlanningEntries\Pages\CreatePlanningEntry;
 use App\Filament\Resources\PlanningEntries\Pages\EditPlanningEntry;
 use App\Filament\Resources\PlanningEntries\Pages\ListPlanningEntries;
@@ -11,6 +14,7 @@ use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use App\Models\Absence;
 use App\Models\Building;
 use App\Models\Employee;
+use App\Models\Intervention;
 use App\Models\Place;
 use App\Models\PlanningEntry;
 use App\Models\Street;
@@ -448,6 +452,78 @@ it('shows the description under the title with the location, team, workers and p
         ->assertSeeInOrder(['Lieux', 'Rue du Parc 12'])
         ->assertSeeInOrder(['Équipe et ouvriers', 'Espaces verts', 'Dupont Alain', 'Martin Bruno'])
         ->assertSeeInOrder(['Planification', 'Après-midi', 'Encodé par']);
+});
+
+describe('interventions', function () {
+    beforeEach(function () {
+        $this->planner = User::factory()->withRoles(Role::Redacteur, Role::Planning)->create();
+        actingAs($this->planner);
+
+        $this->published = Intervention::factory()->create(['title' => 'Fuite au préau']);
+        $this->hidden = Intervention::factory()->inState(WorkflowState::AdminChecking)->create(['title' => 'Fuite confidentielle']);
+    });
+
+    it('attaches several interventions', function () {
+        $other = Intervention::factory()->create();
+
+        createPlanning(['interventions' => [$this->published->id, $other->id]])->assertHasNoFormErrors();
+
+        expect(PlanningEntry::query()->sole()->interventions()->pluck('interventions.id')->all())
+            ->toEqualCanonicalizing([$this->published->id, $other->id]);
+    });
+
+    it('is optional', function () {
+        createPlanning()->assertHasNoFormErrors();
+
+        assertDatabaseCount('intervention_planning_entry', 0);
+    });
+
+    it('rejects an intervention the user may not see', function () {
+        createPlanning(['interventions' => [$this->hidden->id]])->assertHasFormErrors(['interventions.0']);
+
+        assertDatabaseCount('planning_entries', 0);
+    });
+
+    it('searches the visible, unarchived interventions by number or title', function () {
+        Intervention::factory()->create(['title' => 'Fuite ancienne', 'is_archived' => true]);
+
+        $select = livewire(CreatePlanningEntry::class)->instance()->getSchema('form')->getComponent('interventions');
+        $expected = [$this->published->id => "N°{$this->published->id} — Fuite au préau"];
+
+        expect($select->getSearchResults('fuite'))->toBe($expected)
+            ->and($select->getSearchResults((string) $this->published->id))->toBe($expected);
+    });
+
+    it('keeps the attached interventions that are archived or hidden from the user on edit', function () {
+        $archived = Intervention::factory()->create(['is_archived' => true]);
+        $entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning);
+        $entry->interventions()->attach([$this->published->id, $archived->id, $this->hidden->id]);
+
+        livewire(EditPlanningEntry::class, ['record' => $entry->id])
+            ->fillForm(['interventions' => [$archived->id]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        expect($entry->interventions()->pluck('interventions.id')->all())
+            ->toEqualCanonicalizing([$archived->id, $this->hidden->id]);
+    });
+
+    it('links to the visible interventions on the view page', function () {
+        $entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning);
+        $entry->interventions()->attach([$this->published->id, $this->hidden->id]);
+
+        $this->get(PlanningEntryResource::getUrl('view', ['record' => $entry]))
+            ->assertOk()
+            ->assertSee('Fuite au préau')
+            ->assertSee(InterventionResource::getUrl('view', ['record' => $this->published]))
+            ->assertDontSee('Fuite confidentielle');
+    });
+
+    it('is not offered to users without access to the interventions', function () {
+        actingAs(User::factory()->planning()->create());
+
+        livewire(CreatePlanningEntry::class)->assertFormFieldHidden('interventions');
+    });
 });
 
 describe('workers feedback', function () {

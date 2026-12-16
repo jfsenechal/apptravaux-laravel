@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\PlanningEntries\Schemas;
 
+use App\Filament\Resources\Interventions\InterventionResource;
+use App\Models\Intervention;
 use App\Models\PlanningEntry;
+use App\Models\User;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The description is shown as the page subheading (see ViewPlanningEntry).
@@ -31,6 +35,17 @@ final class PlanningEntryInfolist
                                     ->separator(PlanningEntry::LOCATION_SEPARATOR)
                                     ->badge()
                                     ->color('gray')
+                                    ->placeholder('—'),
+                            ]),
+                        Section::make('Interventions')
+                            ->visible(fn (): bool => auth()->user()?->can('viewAny', Intervention::class) ?? false)
+                            ->schema([
+                                TextEntry::make('interventions')
+                                    ->hiddenLabel()
+                                    ->state(self::visibleInterventions(...))
+                                    ->formatStateUsing(fn (Intervention $state): string => $state->label())
+                                    ->url(fn (Intervention $state): string => InterventionResource::getUrl('view', ['record' => $state]))
+                                    ->listWithLineBreaks()
                                     ->placeholder('—'),
                             ]),
                         Section::make('Équipe et ouvriers')
@@ -61,5 +76,17 @@ final class PlanningEntryInfolist
                         TextEntry::make('created_at')->label('Créée le')->dateTime('d/m/Y H:i'),
                     ]),
             ]);
+    }
+
+    /**
+     * @return Collection<int, Intervention>
+     */
+    private static function visibleInterventions(PlanningEntry $record): Collection
+    {
+        $user = auth()->user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $record->interventions()->visibleTo($user)->orderBy('interventions.id')->get();
     }
 }

@@ -59,6 +59,14 @@ final class PlanningEntry extends Model
         return $this->belongsToMany(Employee::class);
     }
 
+    /**
+     * @return BelongsToMany<Intervention, $this>
+     */
+    public function interventions(): BelongsToMany
+    {
+        return $this->belongsToMany(Intervention::class);
+    }
+
     public function hasFeedback(): bool
     {
         return $this->duration_minutes !== null;

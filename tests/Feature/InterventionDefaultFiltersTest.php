@@ -6,6 +6,7 @@ use App\Enums\WorkflowState;
 use App\Filament\Resources\Interventions\Pages\ListInterventions;
 use App\Models\Category;
 use App\Models\Intervention;
+use App\Models\Priority;
 use App\Models\User;
 
 use function Pest\Laravel\actingAs;
@@ -104,4 +105,58 @@ it('keeps postponed items out of the main list, even for a tab the user does not
         ->loadTable()
         ->assertCanSeeTableRecords([$this->published])
         ->assertCanNotSeeTableRecords([$postponed, $this->pending]);
+});
+
+it('offers the filters of the legacy search form in the same order', function () {
+    $filters = livewire(ListInterventions::class)->instance()->getTable()->getFilters();
+
+    expect(array_keys($filters))->toBe([
+        'title', 'id', 'status', 'introduced_between', 'priority', 'is_assigned_to_private', 'building',
+        'creator', 'category', 'domain', 'workflow_state', 'is_archived', 'with_postponed',
+    ]);
+});
+
+it('filters by keyword and by number', function () {
+    $match = Intervention::factory()->for($this->category)->create(['description' => 'Réparer la xyzchaudière']);
+
+    livewire(ListInterventions::class)
+        ->loadTable()
+        ->filterTable('title', ['value' => 'xyzchaud'])
+        ->assertCanSeeTableRecords([$match])
+        ->assertCanNotSeeTableRecords([$this->published])
+        ->removeTableFilter('title')
+        ->filterTable('id', ['value' => $this->published->id])
+        ->assertCanSeeTableRecords([$this->published])
+        ->assertCanNotSeeTableRecords([$match]);
+});
+
+it('shows postponed items in the main list on demand', function () {
+    $postponed = Intervention::factory()->for($this->category)->create(['execution_on' => today()->addWeek()]);
+
+    livewire(ListInterventions::class)
+        ->loadTable()
+        ->assertCanNotSeeTableRecords([$postponed])
+        ->filterTable('with_postponed', ['isActive' => true])
+        ->assertCanSeeTableRecords([$postponed, $this->published])
+        ->set('activeTab', 'a_valider')
+        ->assertTableFilterHidden('with_postponed')
+        ->assertCanSeeTableRecords([$this->pending])
+        ->set('activeTab', null)
+        ->assertTableFilterVisible('with_postponed')
+        ->assertCanSeeTableRecords([$this->published]);
+});
+
+it('sorts by priority level', function () {
+    [$low, $high] = collect([1, 3])->map(fn (int $level): Intervention => Intervention::factory()
+        ->for($this->category)
+        ->for(Priority::factory()->state(['level' => $level]))
+        ->create());
+
+    livewire(ListInterventions::class)
+        ->loadTable()
+        ->sortTable('priority.name')
+        ->assertCanSeeTableRecords([$low, $high])
+        ->assertSeeInOrder([$low->title, $high->title])
+        ->sortTable('priority.name', 'desc')
+        ->assertSeeInOrder([$high->title, $low->title]);
 });

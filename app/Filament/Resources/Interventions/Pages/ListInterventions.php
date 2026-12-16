@@ -111,10 +111,18 @@ final class ListInterventions extends ListRecords
         return $tabs;
     }
 
+    #[Unexposed]
+    public function isMainList(): bool
+    {
+        return blank($this->activeTab) || ! array_key_exists($this->activeTab, $this->getCachedTabs());
+    }
+
     protected function modifyQueryWithActiveTab(Builder $query, bool $isResolvingRecord = false): Builder
     {
         if ($this->isMainList()) {
-            return $query->scopes('notPostponed');
+            return ($this->getTableFilterState('with_postponed')['isActive'] ?? false)
+                ? $query
+                : $query->scopes('notPostponed');
         }
 
         return parent::modifyQueryWithActiveTab($query, $isResolvingRecord);
@@ -125,11 +133,6 @@ final class ListInterventions extends ListRecords
         return [
             CreateAction::make(),
         ];
-    }
-
-    private function isMainList(): bool
-    {
-        return blank($this->activeTab) || ! array_key_exists($this->activeTab, $this->getCachedTabs());
     }
 
     private function applyDefaultFilters(): void

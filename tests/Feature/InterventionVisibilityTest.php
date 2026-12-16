@@ -63,6 +63,7 @@ it('lists only visible interventions on the table', function () {
 
     livewire(ListInterventions::class, ['activeTab' => 'actives'])
         ->loadTable()
+        ->removeTableFilters()
         ->assertCanSeeTableRecords([$this->interventions['i1'], $this->interventions['i3'], $this->interventions['i6']])
         ->assertCanNotSeeTableRecords([$this->interventions['i2'], $this->interventions['i4'], $this->interventions['i5']]);
 });

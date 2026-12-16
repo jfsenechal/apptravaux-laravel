@@ -15,6 +15,11 @@ final class Category extends Model
     use HasFactory;
 
     /**
+     * Category preselected in the list of interventions.
+     */
+    public const string DEFAULT_NAME = 'Intervention';
+
+    /**
      * @return HasMany<Intervention, $this>
      */
     public function interventions(): HasMany

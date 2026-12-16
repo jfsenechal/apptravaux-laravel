@@ -13,6 +13,7 @@ use App\Filament\Resources\Interventions\Actions\PrintSelectedPdfBulkAction;
 use App\Filament\Resources\Interventions\Actions\RefuseInterventionAction;
 use App\Filament\Resources\Interventions\Actions\RequestInformationAction;
 use App\Filament\Resources\Interventions\Actions\UnarchiveInterventionAction;
+use App\Filament\Resources\Interventions\Pages\ListInterventions;
 use App\Models\Intervention;
 use App\Models\Priority;
 use Filament\Actions\ActionGroup;
@@ -112,7 +113,8 @@ final class InterventionsTable
                     ->preload(),
                 SelectFilter::make('category')
                     ->label('Catégorie')
-                    ->relationship('category', 'name'),
+                    ->relationship('category', 'name')
+                    ->default(fn (ListInterventions $livewire): ?int => $livewire->getDefaultFilterValues()['category']),
                 SelectFilter::make('creator')
                     ->label('Encodé par')
                     ->relationship('creator', 'name')
@@ -120,7 +122,8 @@ final class InterventionsTable
                     ->preload(),
                 SelectFilter::make('workflow_state')
                     ->label('Validation')
-                    ->options(WorkflowState::class),
+                    ->options(WorkflowState::class)
+                    ->default(fn (ListInterventions $livewire): ?string => $livewire->getDefaultFilterValues()['workflow_state']),
                 Filter::make('introduced_between')
                     ->form([
                         DatePicker::make('from')->label('Introduite entre le'),

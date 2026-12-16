@@ -1,7 +1,6 @@
 {
     "agents": [
-        "cursor",
-        "codex"
+        "claude_code"
     ],
     "cloud": false,
     "guidelines": true,
@@ -9,7 +8,9 @@
     "nightwatch": false,
     "packages": [
         "filament/filament",
-        "fruitcake/laravel-debugbar"
+        "fruitcake/laravel-debugbar",
+        "spatie/laravel-pdf",
+        "filament/blueprint"
     ],
     "sail": false,
     "skills": [
@@ -18,6 +19,10 @@
         "testing-best-practices",
         "tailwindcss-development",
         "filament-development",
+        "laravel-pdf",
+        "filament-security-audit",
+        "planning-filament",
+        "reviewing-filament-plans",
         "debug-using-debugbar"
     ]
 }

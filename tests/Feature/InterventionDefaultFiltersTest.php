@@ -8,6 +8,8 @@ use App\Models\Category;
 use App\Models\Intervention;
 use App\Models\Priority;
 use App\Models\User;
+use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Field;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Livewire\livewire;
@@ -111,8 +113,8 @@ it('offers the filters of the legacy search form in the same order', function ()
     $filters = livewire(ListInterventions::class)->instance()->getTable()->getFilters();
 
     expect(array_keys($filters))->toBe([
-        'title', 'id', 'status', 'introduced_between', 'priority', 'is_assigned_to_private', 'building',
-        'creator', 'category', 'domain', 'workflow_state', 'is_archived', 'with_postponed',
+        'id', 'title', 'status', 'priority', 'introduced_between', 'is_assigned_to_private', 'domain',
+        'creator', 'building', 'workflow_state', 'category', 'is_archived', 'with_postponed',
     ]);
 });
 
@@ -159,4 +161,17 @@ it('sorts by priority level', function () {
         ->assertSeeInOrder([$low->title, $high->title])
         ->sortTable('priority.name', 'desc')
         ->assertSeeInOrder([$high->title, $low->title]);
+});
+
+it('names each filter without a visible label', function () {
+    $page = livewire(ListInterventions::class)
+        ->loadTable()
+        ->filterTable('introduced_between', ['from' => '2026-01-02', 'until' => '2026-03-04'])
+        ->assertSee(['Non archivées', 'Pas au privé', 'Introduite à partir du 02/01/2026', "Introduite jusqu'au 04/03/2026"]);
+
+    $fields = collect($page->instance()->getTableFiltersForm()->getFlatFields())
+        ->reject(fn (Field $field): bool => $field instanceof Checkbox);
+
+    expect($fields)->toHaveCount(13)
+        ->and($fields->every(fn (Field $field): bool => $field->isLabelHidden() && filled($field->getLabel())))->toBeTrue();
 });

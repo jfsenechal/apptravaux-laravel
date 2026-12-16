@@ -47,49 +47,77 @@ final class ListInterventions extends ListRecords
     }
 
     /**
-     * Only the "En cours" tab has default filters: they would empty the tabs of pending and refused items.
+     * The main list opens without any tab: the tabs are only shortcuts to the items to handle.
+     */
+    #[Unexposed]
+    public function getDefaultActiveTab(): null
+    {
+        return null;
+    }
+
+    /**
+     * Only the main list has default filters: they would hide the pending items in the tabs.
      *
-     * @return array{category: ?int, workflow_state: ?string}
+     * @return array{category: ?int, workflow_state: ?string, is_archived: ?int, is_assigned_to_private: ?int}
      */
     #[Unexposed]
     public function getDefaultFilterValues(): array
     {
-        if ($this->activeTab !== 'actives') {
-            return ['category' => null, 'workflow_state' => null];
+        if (! $this->isMainList()) {
+            return [
+                'category' => null,
+                'workflow_state' => null,
+                'is_archived' => null,
+                'is_assigned_to_private' => null,
+            ];
         }
 
         return [
             'category' => Category::query()->where('name', Category::DEFAULT_NAME)->value('id'),
             'workflow_state' => WorkflowState::Published->value,
+            'is_archived' => 0,
+            'is_assigned_to_private' => 0,
         ];
     }
 
+    /**
+     * Same two shortcuts, for the same roles, as the notification bar of the legacy application.
+     */
     public function getTabs(): array
     {
         /** @var User $user */
         $user = auth()->user();
 
-        $awaitingCount = Intervention::query()->visibleTo($user)->awaitingValidationBy($user)->count();
+        $tabs = [];
 
-        return [
-            'actives' => Tab::make('En cours')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->scopes('active')),
-            'a_valider' => Tab::make('À valider')
-                ->visible($user->hasAnyRole(Role::Admin, Role::Auteur))
+        if ($user->hasAnyRole(Role::Admin, Role::Auteur)) {
+            $awaitingCount = Intervention::query()->visibleTo($user)->awaitingValidationBy($user)->count();
+
+            $tabs['a_valider'] = Tab::make('À valider')
                 ->badge($awaitingCount > 0 ? $awaitingCount : null)
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->scopes(['awaitingValidationBy' => [$user]])),
-            'reportees' => Tab::make('Reportées')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->scopes('postponed')),
-            'prive' => Tab::make('Affectées à un privé')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query
-                    ->where('is_assigned_to_private', true)
-                    ->where('is_archived', false)),
-            'archives' => Tab::make('Archives')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('is_archived', true)),
-            'refusees' => Tab::make('Refusées')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('workflow_state', WorkflowState::Refused->value)),
-        ];
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->scopes(['awaitingValidationBy' => [$user]]));
+        }
+
+        if ($user->hasAnyRole(Role::Admin, Role::Redacteur)) {
+            $postponedCount = Intervention::query()->visibleTo($user)->postponed()->count();
+
+            $tabs['reportees'] = Tab::make('Reportées')
+                ->badge($postponedCount > 0 ? $postponedCount : null)
+                ->badgeColor('info')
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->scopes('postponed'));
+        }
+
+        return $tabs;
+    }
+
+    protected function modifyQueryWithActiveTab(Builder $query, bool $isResolvingRecord = false): Builder
+    {
+        if ($this->isMainList()) {
+            return $query->scopes('notPostponed');
+        }
+
+        return parent::modifyQueryWithActiveTab($query, $isResolvingRecord);
     }
 
     protected function getHeaderActions(): array
@@ -97,6 +125,11 @@ final class ListInterventions extends ListRecords
         return [
             CreateAction::make(),
         ];
+    }
+
+    private function isMainList(): bool
+    {
+        return blank($this->activeTab) || ! array_key_exists($this->activeTab, $this->getCachedTabs());
     }
 
     private function applyDefaultFilters(): void

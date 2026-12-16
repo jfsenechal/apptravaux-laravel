@@ -16,11 +16,6 @@ enum WorkflowState: string implements HasColor, HasIcon, HasLabel
     case Published = 'published';
     case Refused = 'refused';
 
-    public function isPending(): bool
-    {
-        return in_array($this, [self::AuteurChecking, self::AdminChecking], true);
-    }
-
     public function getLabel(): string
     {
         return match ($this) {

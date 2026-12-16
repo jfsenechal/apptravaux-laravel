@@ -64,12 +64,12 @@ final readonly class InterventionWorkflowService
         $fromState = $intervention->workflow_state;
 
         DB::transaction(function () use ($intervention, $actor, $message): void {
-            if ($actor->isAdmin()) {
-                $this->assertState($intervention, WorkflowState::AuteurChecking, WorkflowState::AdminChecking);
+            $this->assertState($intervention, WorkflowState::AuteurChecking, WorkflowState::AdminChecking);
+
+            if ($intervention->workflow_state === WorkflowState::AdminChecking) {
                 $intervention->workflow_state = WorkflowState::Published;
                 $intervention->validated_on = today();
             } else {
-                $this->assertState($intervention, WorkflowState::AuteurChecking);
                 $intervention->workflow_state = WorkflowState::AdminChecking;
             }
 
@@ -78,11 +78,11 @@ final readonly class InterventionWorkflowService
         });
 
         Notification::send(
-            $this->recipients->forAcceptance($intervention, $actor),
+            $this->recipients->forAcceptance($intervention, $fromState),
             new InterventionDecided($intervention, $actor, InterventionDecided::ACCEPTED, $message),
         );
 
-        if (! $actor->isAdmin() && $fromState === WorkflowState::AuteurChecking) {
+        if ($fromState === WorkflowState::AuteurChecking) {
             Notification::send(
                 $this->recipients->withRoles(Role::Admin),
                 new InterventionValidationRequested($intervention, $actor),
@@ -94,6 +94,8 @@ final readonly class InterventionWorkflowService
     {
         Gate::forUser($actor)->authorize('refuse', $intervention);
 
+        $fromState = $intervention->workflow_state;
+
         DB::transaction(function () use ($intervention, $actor, $message): void {
             $this->assertState($intervention, WorkflowState::AuteurChecking, WorkflowState::AdminChecking);
             $intervention->workflow_state = WorkflowState::Refused;
@@ -102,7 +104,7 @@ final readonly class InterventionWorkflowService
         });
 
         Notification::send(
-            $this->recipients->forRefusal($intervention, $actor),
+            $this->recipients->forRefusal($intervention, $fromState),
             new InterventionDecided($intervention, $actor, InterventionDecided::REFUSED, $message),
         );
     }
@@ -133,7 +135,7 @@ final readonly class InterventionWorkflowService
         Gate::forUser($actor)->authorize('postpone', $intervention);
 
         DB::transaction(function () use ($intervention, $actor, $executionOn, $message): void {
-            $this->assertState($intervention, WorkflowState::AuteurChecking, WorkflowState::AdminChecking);
+            $this->assertState($intervention, WorkflowState::AdminChecking);
             $intervention->workflow_state = WorkflowState::Published;
             $intervention->validated_on = today();
             $intervention->execution_on = CarbonImmutable::instance($executionOn)->startOfDay();
@@ -142,7 +144,7 @@ final readonly class InterventionWorkflowService
         });
 
         Notification::send(
-            $this->recipients->forAcceptance($intervention, $actor),
+            $this->recipients->forAcceptance($intervention, WorkflowState::AdminChecking),
             new InterventionDecided($intervention, $actor, InterventionDecided::POSTPONED, $message, $executionOn),
         );
     }

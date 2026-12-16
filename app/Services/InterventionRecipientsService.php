@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\Role;
+use App\Enums\WorkflowState;
 use App\Models\Intervention;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -48,9 +49,9 @@ final class InterventionRecipientsService
     /**
      * @return Collection<int, User>
      */
-    public function forAcceptance(Intervention $intervention, User $actor): Collection
+    public function forAcceptance(Intervention $intervention, WorkflowState $fromState): Collection
     {
-        if ($actor->isAdmin()) {
+        if ($fromState === WorkflowState::AdminChecking) {
             $roles = [Role::Admin, Role::Redacteur];
 
             if ($this->creatorRole($intervention) === Role::Contributeur) {
@@ -66,9 +67,9 @@ final class InterventionRecipientsService
     /**
      * @return Collection<int, User>
      */
-    public function forRefusal(Intervention $intervention, User $actor): Collection
+    public function forRefusal(Intervention $intervention, WorkflowState $fromState): Collection
     {
-        if ($actor->isAdmin()) {
+        if ($fromState === WorkflowState::AdminChecking) {
             $roles = [Role::Admin, Role::Auteur];
 
             if ($this->creatorRole($intervention) !== Role::Contributeur) {

@@ -160,12 +160,12 @@ final class Intervention extends Model
      * @param  Builder<self>  $query
      */
     #[Scope]
-    protected function active(Builder $query): void
+    protected function notPostponed(Builder $query): void
     {
-        $query->where('is_archived', false)
-            ->where('is_assigned_to_private', false)
-            ->where('workflow_state', '!=', WorkflowState::Refused->value)
-            ->where(fn (Builder $q): Builder => $q->whereNull('execution_on')->orWhereDate('execution_on', '<=', today()->toDateString()));
+        $query->where(fn (Builder $q): Builder => $q
+            ->where('is_archived', true)
+            ->orWhereNull('execution_on')
+            ->orWhereDate('execution_on', '<=', today()->toDateString()));
     }
 
     /**
@@ -179,28 +179,24 @@ final class Intervention extends Model
     }
 
     /**
-     * Interventions waiting for a validation decision by the given user.
+     * Interventions waiting for a validation decision by the given user: each role only handles its own step.
      *
      * @param  Builder<self>  $query
      */
     #[Scope]
     protected function awaitingValidationBy(Builder $query, User $user): void
     {
-        $query->where('is_archived', false);
-
-        if ($user->isAdmin()) {
-            $query->whereIn('workflow_state', [WorkflowState::AuteurChecking->value, WorkflowState::AdminChecking->value]);
-
-            return;
-        }
+        $states = [];
 
         if ($user->hasRole(Role::Auteur)) {
-            $query->where('workflow_state', WorkflowState::AuteurChecking->value);
-
-            return;
+            $states[] = WorkflowState::AuteurChecking->value;
         }
 
-        $query->whereRaw('1 = 0');
+        if ($user->isAdmin()) {
+            $states[] = WorkflowState::AdminChecking->value;
+        }
+
+        $query->where('is_archived', false)->whereIn('workflow_state', $states);
     }
 
     protected function casts(): array

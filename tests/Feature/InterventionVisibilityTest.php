@@ -61,18 +61,20 @@ it('applies the visibility rule per role', function (string $user, array $visibl
 it('lists only visible interventions on the table', function () {
     actingAs($this->users['R']);
 
-    livewire(ListInterventions::class, ['activeTab' => 'actives'])
+    livewire(ListInterventions::class)
         ->loadTable()
         ->removeTableFilters()
         ->assertCanSeeTableRecords([$this->interventions['i1'], $this->interventions['i3'], $this->interventions['i6']])
         ->assertCanNotSeeTableRecords([$this->interventions['i2'], $this->interventions['i4'], $this->interventions['i5']]);
 });
 
-it('lists refused interventions in their own tab', function () {
+it('lists refused interventions through the validation filter', function () {
     actingAs($this->users['C2']);
 
-    livewire(ListInterventions::class, ['activeTab' => 'refusees'])
+    livewire(ListInterventions::class)
         ->loadTable()
+        ->removeTableFilter('category')
+        ->filterTable('workflow_state', WorkflowState::Refused->value)
         ->assertCanSeeTableRecords([$this->interventions['i5']])
         ->assertCanNotSeeTableRecords([$this->interventions['i6']]);
 });

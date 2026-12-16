@@ -64,8 +64,8 @@ it('moves an item to the admin check when an auteur accepts it', function () {
     Notification::assertSentTo($this->admin, InterventionValidationRequested::class);
 });
 
-it('publishes an item when an admin accepts it from the auteur check', function () {
-    $intervention = pendingIntervention($this->contributeur, WorkflowState::AuteurChecking);
+it('publishes an item when an admin accepts it', function () {
+    $intervention = pendingIntervention($this->contributeur, WorkflowState::AdminChecking);
 
     livewire(ListInterventions::class, ['activeTab' => 'a_valider'])
         ->loadTable()
@@ -180,11 +180,11 @@ it('postpones an item to a future date', function () {
     );
 
     livewire(ListInterventions::class, ['activeTab' => 'reportees'])->loadTable()->assertCanSeeTableRecords([$intervention]);
-    livewire(ListInterventions::class, ['activeTab' => 'actives'])->loadTable()->assertCanNotSeeTableRecords([$intervention]);
+    livewire(ListInterventions::class)->loadTable()->assertCanNotSeeTableRecords([$intervention]);
 
     travelTo('2026-03-12 09:00:00');
 
-    livewire(ListInterventions::class, ['activeTab' => 'actives'])->loadTable()->assertCanSeeTableRecords([$intervention]);
+    livewire(ListInterventions::class)->loadTable()->assertCanSeeTableRecords([$intervention]);
 });
 
 it('archives an item and forces it to published', function () {
@@ -230,4 +230,53 @@ it('hides decisions on archived items', function () {
     viewPage($this->admin, $intervention)
         ->assertActionHidden('accept')
         ->assertActionHidden('refuse');
+});
+
+it('leaves the auteur check to the auteurs', function () {
+    $intervention = pendingIntervention($this->contributeur, WorkflowState::AuteurChecking);
+
+    viewPage($this->admin, $intervention)
+        ->assertActionHidden('accept')
+        ->assertActionHidden('refuse')
+        ->assertActionHidden('postpone')
+        ->assertActionHidden('requestInformation');
+
+    $workflow = app(InterventionWorkflowService::class);
+
+    expect(fn () => $workflow->accept($intervention, $this->admin))->toThrow(AuthorizationException::class)
+        ->and(fn () => $workflow->refuse($intervention, $this->admin))->toThrow(AuthorizationException::class)
+        ->and(fn () => $workflow->postpone($intervention, $this->admin, today()->addDay()))->toThrow(AuthorizationException::class)
+        ->and($intervention->refresh()->workflow_state)->toBe(WorkflowState::AuteurChecking);
+
+    Notification::assertNothingSent();
+});
+
+it('lists for each role only the items waiting for its own decision', function () {
+    $forAuteur = pendingIntervention($this->contributeur, WorkflowState::AuteurChecking);
+    $forAdmin = pendingIntervention($this->contributeur, WorkflowState::AdminChecking);
+
+    actingAs($this->admin);
+    livewire(ListInterventions::class, ['activeTab' => 'a_valider'])
+        ->loadTable()
+        ->assertCanSeeTableRecords([$forAdmin])
+        ->assertCanNotSeeTableRecords([$forAuteur]);
+
+    actingAs($this->auteur);
+    livewire(ListInterventions::class, ['activeTab' => 'a_valider'])
+        ->loadTable()
+        ->assertCanSeeTableRecords([$forAuteur])
+        ->assertCanNotSeeTableRecords([$forAdmin]);
+});
+
+it('goes through both steps for a user who is auteur and admin', function () {
+    $this->admin->roles = [App\Enums\Role::Admin, App\Enums\Role::Auteur];
+    $this->admin->save();
+    $intervention = pendingIntervention($this->contributeur, WorkflowState::AuteurChecking);
+    $workflow = app(InterventionWorkflowService::class);
+
+    $workflow->accept($intervention, $this->admin);
+    expect($intervention->refresh()->workflow_state)->toBe(WorkflowState::AdminChecking);
+
+    $workflow->accept($intervention, $this->admin);
+    expect($intervention->refresh()->workflow_state)->toBe(WorkflowState::Published);
 });

@@ -55,7 +55,7 @@ final class InterventionPolicy
         }
 
         return match ($intervention->workflow_state) {
-            WorkflowState::AuteurChecking => $user->hasAnyRole(Role::Admin, Role::Auteur),
+            WorkflowState::AuteurChecking => $user->hasRole(Role::Auteur),
             WorkflowState::AdminChecking => $user->isAdmin(),
             default => false,
         };
@@ -77,7 +77,7 @@ final class InterventionPolicy
     {
         return $user->isAdmin()
             && ! $intervention->is_archived
-            && $intervention->workflow_state->isPending();
+            && $intervention->workflow_state === WorkflowState::AdminChecking;
     }
 
     public function archive(User $user, Intervention $intervention): bool

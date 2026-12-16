@@ -138,6 +138,12 @@ final class InterventionsTable
                             $data['until'] ?? null,
                             fn (Builder $query, string $date): Builder => $query->whereDate('introduced_on', '<=', $date)
                         )),
+                TernaryFilter::make('is_archived')
+                    ->label('Archivée')
+                    ->default(fn (ListInterventions $livewire): ?int => $livewire->getDefaultFilterValues()['is_archived']),
+                TernaryFilter::make('is_assigned_to_private')
+                    ->label('Affectée à un privé')
+                    ->default(fn (ListInterventions $livewire): ?int => $livewire->getDefaultFilterValues()['is_assigned_to_private']),
                 TernaryFilter::make('needs_visit')
                     ->label("Besoin d'une visite"),
             ])

@@ -102,3 +102,7 @@ it('refuses users without any role', function () {
 it('authenticates through the directory provider', function () {
     expect(auth()->guard()->getProvider())->toBeInstanceOf(DirectoryUserProvider::class);
 });
+
+it('keeps a username filled by the browser before Livewire starts', function () {
+    livewire(Login::class)->assertSeeHtml('wire:model.fill="data.username"');
+});

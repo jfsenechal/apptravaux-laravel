@@ -30,6 +30,7 @@ final class Login extends BasePage
             ->label("Nom d'utilisateur")
             ->required()
             ->autocomplete('username')
+            ->stateBindingModifiers(['fill'])
             ->autofocus();
     }
 

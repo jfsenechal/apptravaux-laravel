@@ -1,0 +1,587 @@
+# Planning API for the Android app
+
+Reference for the mobile app that shows the planning to the workers and collects their feedback on eligible tasks. Planners can also manage tasks with it.
+
+- [Quick start](#quick-start)
+- [Conventions](#conventions)
+- [Signing in](#signing-in)
+- [The task object](#the-task-object)
+- [Reading the planning](#reading-the-planning)
+- [Sending feedback](#sending-feedback)
+- [Managing tasks (planners)](#managing-tasks-planners)
+- [Errors](#errors)
+- [Android setup](#android-setup)
+- [Suggested screens](#suggested-screens)
+
+## Quick start
+
+| Method and path | Who | Purpose |
+| --- | --- | --- |
+| `POST /login/pin` | worker | Sign in with a PIN |
+| `POST /login/password` | planner | Sign in with username and password |
+| `GET /me` | both | Current account |
+| `POST /logout` | both | Revoke the token of this device |
+| `GET /planning-entries` | both | List tasks |
+| `GET /planning-entries/{id}` | both | One task |
+| `PUT /planning-entries/{id}/feedback` | both | Send the real date and duration |
+| `POST /planning-entries` | planner | Create a task |
+| `PUT /planning-entries/{id}` | planner | Replace a task |
+| `DELETE /planning-entries/{id}` | planner | Delete a task |
+| `GET /planning-options` | planner | Choices for the task form |
+
+All paths start with `/api/v1`. To try it with curl:
+
+```bash
+BASE=http://localhost:8000/api/v1
+
+curl -X POST $BASE/login/pin \
+  -H 'Accept: application/json' -H 'Content-Type: application/json' \
+  -d '{"pin":"04718263","device_name":"curl"}'
+
+curl "$BASE/planning-entries?from=2026-04-13&to=2026-04-19" \
+  -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN"
+```
+
+To get a PIN, open an employee in the admin panel and click **Générer un code PIN**. It is shown only once.
+
+## Conventions
+
+- Requests and responses are JSON. Send `Accept: application/json` on every request.
+- Every endpoint except the two logins needs `Authorization: Bearer <token>`.
+- Dates are `YYYY-MM-DD`, without a time or time zone. Map them to `LocalDate`.
+- `expires_at` is the only timestamp. It is in UTC, for example `2027-06-15T08:59:11.000000Z`.
+- Durations are whole minutes.
+- Single objects and lists are wrapped in `data`. The login response is the exception.
+
+There are two kinds of account:
+
+| `type` | Signs in with | Sees | Can do |
+| --- | --- | --- | --- |
+| `worker` | PIN | Only the tasks they are assigned to | Send feedback on eligible tasks |
+| `user` | Username and password | The whole planning | Create tasks; change, delete and report on their own tasks (all tasks for an administrator) |
+
+`id` is only unique within a type: worker 1 and user 1 are different people.
+
+## Signing in
+
+### Worker: `POST /login/pin`
+
+```json
+{ "pin": "04718263", "device_name": "Samsung A54" }
+```
+
+| Field | Rules |
+| --- | --- |
+| `pin` | Required, exactly 8 digits. Send it as a **string**: it can start with 0. |
+| `device_name` | Required, up to 255 characters. `Build.MODEL` is a good value. |
+
+Response `200`:
+
+```json
+{
+  "token": "1|YaegTn7wkjj4...",
+  "expires_at": "2027-06-15T08:59:11.000000Z",
+  "account": {
+    "type": "worker",
+    "id": 1,
+    "name": "Dupont Alain",
+    "can_manage_planning": false
+  }
+}
+```
+
+Store the whole token, including the number and the `|`. It lasts 180 days and cannot be refreshed: the person signs in again.
+
+A wrong PIN returns `422` with `errors.pin`.
+
+### Planner: `POST /login/password`
+
+```json
+{ "username": "mdupuis", "password": "...", "device_name": "Pixel 8", "code": "123456" }
+```
+
+`code` is only needed by users who enabled two-factor authentication, so use two steps:
+
+1. Send the username and password without `code`.
+2. If the response is `422` with `errors.code`, ask for the 6-digit code and send everything again.
+
+The response is the same as for a PIN, with `"type": "user"`. Wrong credentials return `422` with `errors.username`. A user without access to the planning gets `403`.
+
+### Login limits
+
+Only failed attempts (`422`) count, including those with a missing or badly formatted field.
+
+| Login | Limit |
+| --- | --- |
+| PIN | 5 failures per minute and 30 per hour, per IP address |
+| Password | 5 failures per minute per username and IP address, 30 per minute per IP address |
+
+Over the limit, the response is `429`, even with the right PIN. Wait for the number of seconds in the `Retry-After` header. Check that the PIN has 8 digits before sending it, because phones on the same Wi-Fi share the limit.
+
+### `GET /me`
+
+Returns the account, here wrapped in `data`:
+
+```json
+{ "data": { "type": "worker", "id": 1, "name": "Dupont Alain", "can_manage_planning": false } }
+```
+
+Call it when the app starts to check that the token still works.
+
+### `POST /logout`
+
+Returns `204` without a body. Only the token used for the request is revoked.
+
+### When a token stops working
+
+Any request returns `401` once the token has expired or been revoked. Generating a new PIN for a worker, or removing it, signs out all their devices. On `401`, delete the stored token and show the login screen.
+
+## The task object
+
+```json
+{
+  "id": 1,
+  "date": "2026-04-15",
+  "period": "morning",
+  "period_label": "Matin",
+  "description": "Taille des haies",
+  "locations": ["Rue du Parc 12", "Dépôt"],
+  "team": { "id": 1, "name": "Voirie" },
+  "category": { "id": 1, "name": "Espaces verts" },
+  "employees": [{ "id": 1, "name": "Dupont Alain" }],
+  "is_eligible": true,
+  "duration_minutes": null,
+  "has_feedback": false,
+  "feedback_by": null,
+  "can": { "update": false, "delete": false, "give_feedback": true }
+}
+```
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | integer | |
+| `date` | date | Planned day, then the actual day once feedback is sent |
+| `period` | string | `morning`, `afternoon` or `full_day` |
+| `period_label` | string | French label to display |
+| `description` | string | |
+| `locations` | list of strings | Can be empty |
+| `team` | object or null | |
+| `category` | object or null | Read-only in the API |
+| `employees` | list | Assigned workers, sorted by name |
+| `is_eligible` | boolean | Only eligible tasks accept feedback |
+| `duration_minutes` | integer or null | Real duration, null until feedback is sent |
+| `has_feedback` | boolean | |
+| `feedback_by` | object or null | The worker who sent the latest feedback. Null if there is none or if a planner entered it |
+| `can` | object | What the signed-in account may do with this task |
+
+Use `can` to show or hide buttons instead of repeating the rules in the app. `can.give_feedback` stays true after feedback is sent, because it can be corrected, and is also true for future tasks. Use `has_feedback` and `date` to tell these cases apart.
+
+## Reading the planning
+
+### `GET /planning-entries`
+
+| Parameter | Rules |
+| --- | --- |
+| `from`, `to` | Dates, both included. Required unless `awaiting_feedback=1`. `to` cannot be before `from`. |
+| `awaiting_feedback` | `1` returns only eligible tasks without feedback, dated today or earlier. |
+| `per_page` | 1 to 100, default 50 |
+| `page` | Default 1 |
+
+> **Send `1` or `0` for `awaiting_feedback`, not `true` or `false`.** The text `true` in a URL is rejected with `422`. In Retrofit, declare the parameter as `Int`.
+
+Tasks are sorted by date. Within a day, morning and full-day tasks come before afternoon ones.
+
+```json
+{
+  "data": [ { "id": 1, "date": "2026-04-15", "...": "..." } ],
+  "links": { "first": "...", "last": "...", "prev": null, "next": null },
+  "meta": { "current_page": 1, "last_page": 1, "per_page": 50, "total": 1, "...": "..." }
+}
+```
+
+Load the next page while `meta.current_page < meta.last_page`. A worker's week usually fits on one page; a planner's may not.
+
+"Today" is calculated in UTC on the server, so just after midnight in Belgium the new day's tasks are not yet in the `awaiting_feedback` list.
+
+### `GET /planning-entries/{id}`
+
+Returns `{ "data": { task } }`. A worker gets `404` for a task they are not assigned to, exactly as if it did not exist.
+
+## Sending feedback
+
+### `PUT /planning-entries/{id}/feedback`
+
+```json
+{ "date": "2026-04-15", "duration_minutes": 135 }
+```
+
+| Field | Rules |
+| --- | --- |
+| `date` | Required. The day the work was really done. |
+| `duration_minutes` | Required, 1 to 1440 |
+
+Returns `200` with the updated task in `data`. Planners also get `warnings` (see below).
+
+Good to know for the form:
+
+- `date` **replaces the date of the task**. Prefill it with the current `date` of the task, and tell the worker if they change it: the task moves to that day for everybody.
+- The server accepts a future date, so block it in the app.
+- There is one feedback per task, not one per worker. A coworker's feedback replaces the previous one and its `feedback_by`. Show the existing duration before letting someone overwrite it.
+- Sending the same feedback twice is harmless, so the app can retry after a network error.
+- Feedback can be corrected but not removed with the API.
+
+| Error | Reason |
+| --- | --- |
+| `403` | The task is not eligible, or the planner did not create it |
+| `404` | The worker is not assigned to the task, or it was deleted |
+| `422` | Invalid date or duration |
+
+## Managing tasks (planners)
+
+Only show these features when `account.can_manage_planning` is true. Workers get `403`.
+
+### `GET /planning-options`
+
+```json
+{
+  "data": {
+    "periods": [{ "value": "morning", "label": "Matin" }],
+    "teams": [{ "id": 1, "name": "Voirie", "default_eligible": false, "employee_ids": [1] }],
+    "employees": [{ "id": 1, "name": "Dupont Alain" }],
+    "locations": ["Dépôt"]
+  }
+}
+```
+
+When a team is chosen, the form can preselect its `employee_ids` and set `is_eligible` to its `default_eligible`. The server does not do it. `locations` are suggestions: other text is accepted and is suggested next time.
+
+### `POST /planning-entries` and `PUT /planning-entries/{id}`
+
+```json
+{
+  "date": "2026-05-15",
+  "period": "morning",
+  "is_eligible": true,
+  "description": "Tonte du terrain",
+  "locations": ["Dépôt"],
+  "team_id": 1,
+  "employee_ids": [1]
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `date` | Required |
+| `period` | Required: `morning`, `afternoon` or `full_day` |
+| `is_eligible` | Required boolean |
+| `description` | Required, at least 5 characters |
+| `locations` | Optional list, up to 255 characters each |
+| `team_id` | Optional |
+| `employee_ids` | Required, at least one worker, no duplicates |
+
+Creating returns `201`, updating returns `200`:
+
+```json
+{
+  "data": { "id": 4, "...": "..." },
+  "warnings": ["Dupont Alain est absent le 15/05/2026 (Congé)"]
+}
+```
+
+- `PUT` replaces the task. Send every field: leaving out `locations` or `team_id` **clears** it. `PATCH` behaves the same way.
+- `warnings` do not block: the task is saved. They report an absent worker or more than 9 hours in a day. Show them after saving.
+- Overlaps do block. A worker cannot have two tasks in the same period of a day, and a full day overlaps both halves. The response is `422` with a message to display in `errors.period`:
+
+```json
+{
+  "message": "Chevauchement : Dupont Alain avec la tâche n°4 (Matin)",
+  "errors": { "period": ["Chevauchement : Dupont Alain avec la tâche n°4 (Matin)"] }
+}
+```
+
+### `DELETE /planning-entries/{id}`
+
+Returns `204` without a body.
+
+The category of a task and its linked interventions can only be changed in the admin panel.
+
+## Errors
+
+Errors have a `message`. Validation errors also have `errors`, with a list of messages per field:
+
+```json
+{
+  "message": "The date field is required. (and 1 more error)",
+  "errors": {
+    "date": ["The date field is required."],
+    "duration_minutes": ["The duration minutes field is required."]
+  }
+}
+```
+
+| Status | Meaning | What the app should do |
+| --- | --- | --- |
+| `401` | Missing, expired or revoked token | Delete the token, show the login screen |
+| `403` | Not allowed | Show a message and reload the task |
+| `404` | Task deleted or no longer assigned to the worker | Remove it from the list |
+| `422` | Invalid data | Show the error next to the field |
+| `429` | Too many failed logins | Wait for `Retry-After` seconds |
+| `5xx` | Server error | Offer to retry |
+
+Use the status and the keys of `errors` in code, never the text. Messages specific to this application are in French (wrong PIN, overlap, ineligible task), but general ones such as "The date field is required." are in English, so write your own French text for those.
+
+On a development server, some errors also contain `exception`, `file` and `trace`. Ignore them.
+
+## Android setup
+
+This example uses Retrofit, OkHttp and kotlinx.serialization. Use the latest stable versions.
+
+```kotlin
+// app/build.gradle.kts, with the plugin org.jetbrains.kotlin.plugin.serialization
+dependencies {
+    implementation("com.squareup.retrofit2:retrofit:<version>")
+    implementation("com.squareup.retrofit2:converter-kotlinx-serialization:<version>")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:<version>")
+}
+```
+
+```xml
+<!-- AndroidManifest.xml -->
+<uses-permission android:name="android.permission.INTERNET" />
+```
+
+### Models
+
+```kotlin
+@Serializable
+data class PinLogin(val pin: String, @SerialName("device_name") val deviceName: String)
+
+@Serializable
+data class PasswordLogin(
+    val username: String,
+    val password: String,
+    @SerialName("device_name") val deviceName: String,
+    val code: String? = null,
+)
+
+@Serializable
+data class Session(
+    val token: String,
+    @SerialName("expires_at") val expiresAt: String,
+    val account: Account,
+)
+
+@Serializable
+data class Account(
+    val type: String,
+    val id: Long,
+    val name: String,
+    @SerialName("can_manage_planning") val canManagePlanning: Boolean,
+)
+
+@Serializable
+enum class Period {
+    @SerialName("morning") MORNING,
+    @SerialName("afternoon") AFTERNOON,
+    @SerialName("full_day") FULL_DAY,
+}
+
+@Serializable
+data class NamedRef(val id: Long, val name: String)
+
+@Serializable
+data class Permissions(
+    val update: Boolean,
+    val delete: Boolean,
+    @SerialName("give_feedback") val giveFeedback: Boolean,
+)
+
+@Serializable
+data class PlanningEntry(
+    val id: Long,
+    val date: String, // LocalDate.parse(date)
+    val period: Period,
+    @SerialName("period_label") val periodLabel: String,
+    val description: String,
+    val locations: List<String>,
+    val team: NamedRef?,
+    val category: NamedRef?,
+    val employees: List<NamedRef>,
+    @SerialName("is_eligible") val isEligible: Boolean,
+    @SerialName("duration_minutes") val durationMinutes: Int?,
+    @SerialName("has_feedback") val hasFeedback: Boolean,
+    @SerialName("feedback_by") val feedbackBy: NamedRef?,
+    val can: Permissions,
+)
+
+@Serializable
+data class Feedback(val date: String, @SerialName("duration_minutes") val durationMinutes: Int)
+
+@Serializable
+data class SaveEntry(
+    val date: String,
+    val period: Period,
+    @SerialName("is_eligible") val isEligible: Boolean,
+    val description: String,
+    val locations: List<String>,
+    @SerialName("team_id") val teamId: Long?,
+    @SerialName("employee_ids") val employeeIds: List<Long>,
+)
+
+@Serializable
+data class PlanningOptions(
+    val periods: List<PeriodOption>,
+    val teams: List<TeamOption>,
+    val employees: List<NamedRef>,
+    val locations: List<String>,
+)
+
+@Serializable
+data class PeriodOption(val value: Period, val label: String)
+
+@Serializable
+data class TeamOption(
+    val id: Long,
+    val name: String,
+    @SerialName("default_eligible") val defaultEligible: Boolean,
+    @SerialName("employee_ids") val employeeIds: List<Long>,
+)
+
+@Serializable
+data class Envelope<T>(val data: T, val warnings: List<String> = emptyList())
+
+@Serializable
+data class Page<T>(val data: List<T>, val meta: PageMeta)
+
+@Serializable
+data class PageMeta(
+    @SerialName("current_page") val currentPage: Int,
+    @SerialName("last_page") val lastPage: Int,
+    val total: Int,
+)
+
+@Serializable
+data class ApiError(val message: String = "", val errors: Map<String, List<String>> = emptyMap())
+```
+
+### Service
+
+```kotlin
+interface PlanningApi {
+    @POST("login/pin")
+    suspend fun loginWithPin(@Body body: PinLogin): Session
+
+    @POST("login/password")
+    suspend fun loginWithPassword(@Body body: PasswordLogin): Session
+
+    @GET("me")
+    suspend fun me(): Envelope<Account>
+
+    @POST("logout")
+    suspend fun logout(): Response<Unit>
+
+    @GET("planning-entries")
+    suspend fun entries(
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null,
+        @Query("awaiting_feedback") awaitingFeedback: Int? = null, // 1, not true
+        @Query("page") page: Int = 1,
+    ): Page<PlanningEntry>
+
+    @GET("planning-entries/{id}")
+    suspend fun entry(@Path("id") id: Long): Envelope<PlanningEntry>
+
+    @PUT("planning-entries/{id}/feedback")
+    suspend fun sendFeedback(@Path("id") id: Long, @Body body: Feedback): Envelope<PlanningEntry>
+
+    @GET("planning-options")
+    suspend fun options(): Envelope<PlanningOptions>
+
+    @POST("planning-entries")
+    suspend fun create(@Body body: SaveEntry): Envelope<PlanningEntry>
+
+    @PUT("planning-entries/{id}")
+    suspend fun update(@Path("id") id: Long, @Body body: SaveEntry): Envelope<PlanningEntry>
+
+    @DELETE("planning-entries/{id}")
+    suspend fun delete(@Path("id") id: Long): Response<Unit>
+}
+```
+
+### Client
+
+`tokenStore` is yours to write: it keeps the token in the app's private storage.
+
+```kotlin
+// Responses can gain fields later: ignore the ones the app does not know.
+val json = Json { ignoreUnknownKeys = true }
+
+val client = OkHttpClient.Builder()
+    .addInterceptor { chain ->
+        val request = chain.request().newBuilder().header("Accept", "application/json")
+        tokenStore.token?.let { request.header("Authorization", "Bearer $it") }
+        val response = chain.proceed(request.build())
+        if (response.code == 401) tokenStore.clear() // then show the login screen
+        response
+    }
+    .build()
+
+val api = Retrofit.Builder()
+    .baseUrl(BuildConfig.API_URL) // must end with /: https://example.com/api/v1/
+    .client(client)
+    .addConverterFactory(json.asConverterFactory("application/json; charset=utf-8".toMediaType()))
+    .build()
+    .create(PlanningApi::class.java)
+```
+
+Keep the token out of logs and out of Android backups, and never store the PIN or password.
+
+### Handling errors
+
+Methods that return the body directly throw `HttpException` for an error status, and `IOException` when there is no network. Methods that return `Response<Unit>` do not throw for an error status: check `isSuccessful`.
+
+```kotlin
+try {
+    api.loginWithPin(PinLogin(pin, Build.MODEL))
+} catch (e: HttpException) {
+    when (e.code()) {
+        422 -> {
+            val error = e.response()?.errorBody()?.string()
+                ?.let { json.decodeFromString<ApiError>(it) }
+            showPinError(error?.errors?.get("pin")?.firstOrNull())
+        }
+        429 -> showWait(e.response()?.headers()?.get("Retry-After")?.toIntOrNull() ?: 60)
+        else -> showGenericError()
+    }
+} catch (e: IOException) {
+    showOffline()
+}
+```
+
+### Connecting to your development machine
+
+1. Start the server so that other devices can reach it: `php artisan serve --host=0.0.0.0 --port=8000`
+2. Set the API URL for debug builds:
+   - Emulator: `http://10.0.2.2:8000/api/v1/` (`localhost` would be the emulator itself)
+   - Phone on the same Wi-Fi: `http://<IP of your computer>:8000/api/v1/`
+3. Android blocks plain HTTP by default. Allow it for debug builds only, in `app/src/debug/AndroidManifest.xml`:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>
+```
+
+Use HTTPS in production: the PIN is sent at sign-in and the token with every request.
+
+## Suggested screens
+
+| Screen | Calls |
+| --- | --- |
+| Start | `GET /me` if a token is stored, otherwise the login screen |
+| Login | `POST /login/pin`, with a link to the password login for planners |
+| My week | `GET /planning-entries?from=<Monday>&to=<Sunday>` |
+| To report | `GET /planning-entries?awaiting_feedback=1`; `meta.total` gives the badge number |
+| Task | `GET /planning-entries/{id}`, with a feedback button if `can.give_feedback` |
+| Feedback | `PUT /planning-entries/{id}/feedback`, then refresh both lists |
+| Task form (planners) | `GET /planning-options`, then `POST` or `PUT /planning-entries` |

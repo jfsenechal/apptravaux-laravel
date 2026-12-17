@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Auth\DirectoryAuthenticator;
 use App\Auth\DirectoryUserProvider;
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Resources\Interventions\InterventionResource;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Hash;
 
 use function Pest\Livewire\livewire;
@@ -105,4 +107,35 @@ it('authenticates through the directory provider', function () {
 
 it('keeps a username filled by the browser before Livewire starts', function () {
     livewire(Login::class)->assertSeeHtml('wire:model.fill="data.username"');
+});
+
+it('lands on the interventions list after login', function (?string $intendedPath) {
+    fakeDirectory(['jdoe' => 'ad-secret']);
+    User::factory()->lecteur()->create(['username' => 'jdoe']);
+
+    if ($intendedPath !== null) {
+        $this->get($intendedPath)->assertRedirect(Filament::getLoginUrl());
+    }
+
+    attemptLogin('jdoe', 'ad-secret')->assertRedirect(InterventionResource::getUrl());
+})->with([
+    'direct login' => null,
+    'after opening the dashboard' => '/admin',
+]);
+
+it('returns to the page requested before login', function () {
+    fakeDirectory(['jdoe' => 'ad-secret']);
+    User::factory()->auteur()->create(['username' => 'jdoe']);
+    $requestedUrl = InterventionResource::getUrl('create');
+
+    $this->get($requestedUrl)->assertRedirect(Filament::getLoginUrl());
+
+    attemptLogin('jdoe', 'ad-secret')->assertRedirect($requestedUrl);
+});
+
+it('lands on the dashboard when the user may not list the interventions', function () {
+    fakeDirectory(['jdoe' => 'ad-secret']);
+    User::factory()->planning()->create(['username' => 'jdoe']);
+
+    attemptLogin('jdoe', 'ad-secret')->assertRedirect(Filament::getUrl());
 });

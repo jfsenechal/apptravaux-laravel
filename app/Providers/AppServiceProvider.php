@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Auth\DirectoryAuthenticator;
 use App\Auth\DirectoryUserProvider;
 use App\Auth\LdapDirectoryAuthenticator;
+use App\Http\Responses\LoginResponse;
 use App\Models\Building;
 use App\Models\Category;
 use App\Models\Domain;
@@ -18,6 +19,7 @@ use App\Models\Status;
 use App\Policies\ReferenceDataPolicy;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\RichEditor;
 use Filament\Infolists\Components\Entry;
@@ -44,6 +46,7 @@ final class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(DirectoryAuthenticator::class, LdapDirectoryAuthenticator::class);
+        $this->app->bind(LoginResponseContract::class, LoginResponse::class);
     }
 
     public function boot(): void

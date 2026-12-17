@@ -1,6 +1,6 @@
 # Planning API for the Android app
 
-Reference for the mobile app that shows the planning to the workers and collects their feedback on eligible tasks. Planners can also manage tasks with it.
+Reference for the mobile app that shows the planning to the workers, with **all** their tasks, eligible or not. Eligible tasks also have a **Retour** button to send feedback. Planners can also manage tasks with it.
 
 - [Quick start](#quick-start)
 - [Conventions](#conventions)
@@ -174,11 +174,15 @@ Any request returns `401` once the token has expired or been revoked. Generating
 | `feedback_by` | object or null | The worker who sent the latest feedback. Null if there is none or if a planner entered it |
 | `can` | object | What the signed-in account may do with this task |
 
+Show the **Retour** button when `can.give_feedback` is true. It is always false for a task that is not eligible: display that task without the button.
+
 Use `can` to show or hide buttons instead of repeating the rules in the app. `can.give_feedback` stays true after feedback is sent, because it can be corrected, and is also true for future tasks. Use `has_feedback` and `date` to tell these cases apart.
 
 ## Reading the planning
 
 ### `GET /planning-entries`
+
+With `from` and `to`, returns all the tasks of the period that the account can see, **eligible or not**. This is the request for the main screen. Do not send `awaiting_feedback` there: it hides the tasks that are not eligible.
 
 | Parameter | Rules |
 | --- | --- |
@@ -580,8 +584,8 @@ Use HTTPS in production: the PIN is sent at sign-in and the token with every req
 | --- | --- |
 | Start | `GET /me` if a token is stored, otherwise the login screen |
 | Login | `POST /login/pin`, with a link to the password login for planners |
-| My week | `GET /planning-entries?from=<Monday>&to=<Sunday>` |
-| To report | `GET /planning-entries?awaiting_feedback=1`; `meta.total` gives the badge number |
-| Task | `GET /planning-entries/{id}`, with a feedback button if `can.give_feedback` |
-| Feedback | `PUT /planning-entries/{id}/feedback`, then refresh both lists |
+| My week (main screen) | `GET /planning-entries?from=<Monday>&to=<Sunday>`: all tasks, with a **Retour** button on those where `can.give_feedback` is true |
+| To report (optional shortcut) | `GET /planning-entries?awaiting_feedback=1`: only the tasks still waiting for feedback; `meta.total` gives the badge number |
+| Task | `GET /planning-entries/{id}`, with the same **Retour** button |
+| Feedback | `PUT /planning-entries/{id}/feedback`, then refresh the lists |
 | Task form (planners) | `GET /planning-options`, then `POST` or `PUT /planning-entries` |

@@ -55,6 +55,18 @@ describe('workers', function () {
         expect($response->json('data.*.id'))->toBe([$morning->id, $afternoon->id]);
     });
 
+    it('lists the tasks that are not eligible too, but only lets them report on the eligible ones', function () {
+        $worker = Employee::factory()->create();
+        $notEligible = taskFor($worker, ['date' => '2026-04-14', 'is_eligible' => false]);
+        $eligible = taskFor($worker, ['date' => '2026-04-15', 'is_eligible' => true]);
+        Sanctum::actingAs($worker);
+
+        $response = getJson('/api/v1/planning-entries?from=2026-04-13&to=2026-04-19')->assertOk();
+
+        expect($response->json('data.*.id'))->toBe([$notEligible->id, $eligible->id])
+            ->and($response->json('data.*.can.give_feedback'))->toBe([false, true]);
+    });
+
     it('lists the tasks awaiting feedback without a period', function () {
         $this->travelTo('2026-04-15 10:00');
         $worker = Employee::factory()->create();

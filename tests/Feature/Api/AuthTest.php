@@ -24,6 +24,69 @@ function passwordLogin(User $user, array $overrides = []): Illuminate\Testing\Te
     ]);
 }
 
+it('lists the workers by name to whoever has the shared code', function () {
+    config(['app.worker_access_code' => 'depot-2027']);
+    $dupont = Employee::factory()->create(['last_name' => 'Dupont', 'first_name' => 'Alain']);
+    $bernard = Employee::factory()->create(['last_name' => 'Bernard', 'first_name' => 'Marie']);
+
+    postJson('/api/v1/login/workers', ['code' => 'depot-2027'])
+        ->assertOk()
+        ->assertExactJson(['data' => [
+            ['id' => $bernard->id, 'name' => 'Bernard Marie'],
+            ['id' => $dupont->id, 'name' => 'Dupont Alain'],
+        ]]);
+});
+
+it('signs in the worker picked after the shared code', function () {
+    config(['app.worker_access_code' => 'depot-2027']);
+    $worker = Employee::factory()->create(['last_name' => 'Dupont', 'first_name' => 'Alain']);
+
+    $token = postJson('/api/v1/login/worker', ['code' => 'depot-2027', 'employee_id' => $worker->id, 'device_name' => 'Samsung A54'])
+        ->assertOk()
+        ->assertJsonPath('account', ['type' => 'worker', 'id' => $worker->id, 'name' => 'Dupont Alain', 'can_manage_planning' => false])
+        ->json('token');
+
+    getJson('/api/v1/me', ['Authorization' => "Bearer {$token}"])->assertOk()->assertJsonPath('data.id', $worker->id);
+});
+
+it('refuses a wrong shared code at both steps', function () {
+    config(['app.worker_access_code' => 'depot-2027']);
+    $worker = Employee::factory()->create();
+
+    postJson('/api/v1/login/workers', ['code' => 'wrong'])
+        ->assertJsonValidationErrors(['code' => 'Code incorrect.'])
+        ->assertJsonMissingPath('data');
+    postJson('/api/v1/login/worker', ['code' => 'wrong', 'employee_id' => $worker->id, 'device_name' => 'x'])
+        ->assertJsonValidationErrors(['code' => 'Code incorrect.']);
+
+    assertDatabaseCount('personal_access_tokens', 0);
+});
+
+it('keeps the shared code login closed while no code is configured', function () {
+    config(['app.worker_access_code' => null]);
+    $worker = Employee::factory()->create();
+
+    postJson('/api/v1/login/worker', ['code' => '', 'employee_id' => $worker->id, 'device_name' => 'x'])
+        ->assertJsonValidationErrors('code');
+});
+
+it('rejects an unknown worker after the shared code', function () {
+    config(['app.worker_access_code' => 'depot-2027']);
+
+    postJson('/api/v1/login/worker', ['code' => 'depot-2027', 'employee_id' => 999, 'device_name' => 'x'])
+        ->assertJsonValidationErrors(['employee_id' => 'Ouvrier inconnu.']);
+});
+
+it('returns 429 after five wrong shared codes from the same IP address', function () {
+    config(['app.worker_access_code' => 'depot-2027']);
+
+    foreach (range(1, 5) as $attempt) {
+        postJson('/api/v1/login/workers', ['code' => 'wrong'])->assertUnprocessable();
+    }
+
+    postJson('/api/v1/login/workers', ['code' => 'depot-2027'])->assertTooManyRequests();
+});
+
 it('signs a worker in with the PIN alone', function () {
     Employee::factory()->create();
     $worker = Employee::factory()->create(['last_name' => 'Dupont', 'first_name' => 'Alain']);
@@ -109,16 +172,15 @@ it('revokes the token on logout', function () {
     assertDatabaseCount('personal_access_tokens', 0);
 });
 
-it('lets a planner generate then revoke the PIN of a worker from the panel', function () {
+it('hides the PIN buttons of a worker in the panel', function (bool $hasPin) {
     actingAs(User::factory()->planning()->create());
     $worker = Employee::factory()->create();
 
-    livewire(ViewEmployee::class, ['record' => $worker->id])
-        ->assertActionHidden('revokePin')
-        ->callAction('generatePin')
-        ->assertNotified();
-    expect($worker->refresh()->hasPin())->toBeTrue();
+    if ($hasPin) {
+        app(EmployeePinService::class)->generate($worker);
+    }
 
-    livewire(ViewEmployee::class, ['record' => $worker->id])->callAction('revokePin');
-    expect($worker->refresh()->hasPin())->toBeFalse();
-});
+    livewire(ViewEmployee::class, ['record' => $worker->id])
+        ->assertActionHidden('generatePin')
+        ->assertActionHidden('revokePin');
+})->with(['without PIN' => false, 'with PIN' => true]);

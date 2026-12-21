@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::get('/', ApiIndexController::class)->name('index');
+    Route::post('/login/workers', [AuthController::class, 'workers'])->middleware('throttle:worker-login')->name('login.workers');
+    Route::post('/login/worker', [AuthController::class, 'worker'])->middleware('throttle:worker-login')->name('login.worker');
     Route::post('/login/pin', [AuthController::class, 'pin'])->middleware('throttle:pin-login')->name('login.pin');
     Route::post('/login/password', [AuthController::class, 'password'])->middleware('throttle:password-login')->name('login.password');
 

@@ -16,7 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
- * Workers have no user account: they sign in to the mobile app with a PIN (see EmployeePinService).
+ * Workers have no user account: they sign in to the mobile app with the shared code then pick
+ * their name (see WorkerAccessCodeService), or with a personal PIN (see EmployeePinService).
  */
 final class Employee extends Model implements AuthenticatableContract
 {

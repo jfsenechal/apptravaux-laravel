@@ -21,4 +21,16 @@ return [
         'email' => env('DEFAULT_USER_EMAIL', 'admin@example.com'),
         'password' => env('DEFAULT_USER_PASSWORD', 'password'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Worker Access Code
+    |--------------------------------------------------------------------------
+    |
+    | One code shared by all the workers to sign in to the mobile app: after
+    | it, each worker picks their own name. Left empty, the login is closed.
+    |
+    */
+
+    'worker_access_code' => env('WORKER_ACCESS_CODE'),
 ];

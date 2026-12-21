@@ -12,7 +12,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Who is signed in to the mobile app: a worker (PIN) or a user (password).
+ * Who is signed in to the mobile app: a worker (shared code or PIN) or a user (password).
  *
  * @property User|Employee $resource
  */

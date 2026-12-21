@@ -17,7 +17,8 @@ Reference for the mobile app that shows the planning to the workers, with **all*
 
 | Method and path | Who | Purpose |
 | --- | --- | --- |
-| `POST /login/pin` | worker | Sign in with a PIN |
+| `POST /login/workers` | worker | Send the shared code, get the list of workers |
+| `POST /login/worker` | worker | Sign in as the worker picked in the list |
 | `POST /login/password` | planner | Sign in with username and password |
 | `GET /me` | both | Current account |
 | `POST /logout` | both | Revoke the token of this device |
@@ -34,20 +35,24 @@ All paths start with `/api/v1`. To try it with curl:
 ```bash
 BASE=http://localhost:8000/api/v1
 
-curl -X POST $BASE/login/pin \
+curl -X POST $BASE/login/workers \
   -H 'Accept: application/json' -H 'Content-Type: application/json' \
-  -d '{"pin":"04718263","device_name":"curl"}'
+  -d '{"code":"depot-2027"}'
+
+curl -X POST $BASE/login/worker \
+  -H 'Accept: application/json' -H 'Content-Type: application/json' \
+  -d '{"code":"depot-2027","employee_id":1,"device_name":"curl"}'
 
 curl "$BASE/planning-entries?from=2026-04-13&to=2026-04-19" \
   -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN"
 ```
 
-To get a PIN, open an employee in the admin panel and click **Générer un code PIN**. It is shown only once.
+The shared code is the `WORKER_ACCESS_CODE` value of the server's `.env`. While it is empty, the worker login is closed.
 
 ## Conventions
 
 - Requests and responses are JSON. Send `Accept: application/json` on every request.
-- Every endpoint except the two logins needs `Authorization: Bearer <token>`.
+- Every endpoint except the logins needs `Authorization: Bearer <token>`.
 - Dates are `YYYY-MM-DD`, without a time or time zone. Map them to `LocalDate`.
 - `expires_at` is the only timestamp. It is in UTC, for example `2027-06-15T08:59:11.000000Z`.
 - Durations are whole minutes.
@@ -57,22 +62,50 @@ There are two kinds of account:
 
 | `type` | Signs in with | Sees | Can do |
 | --- | --- | --- | --- |
-| `worker` | PIN | Only the tasks they are assigned to | Send feedback on eligible tasks |
+| `worker` | Shared code, then their name | Only the tasks they are assigned to | Send feedback on eligible tasks |
 | `user` | Username and password | The whole planning | Create tasks; change, delete and report on their own tasks (all tasks for an administrator) |
 
 `id` is only unique within a type: worker 1 and user 1 are different people.
 
 ## Signing in
 
-### Worker: `POST /login/pin`
+### Worker
+
+All the workers share one code. The login has two steps:
+
+1. The worker types the code. The app sends it to `POST /login/workers` and shows the list of workers.
+2. The worker taps their name. The app sends the code again, with the chosen `employee_id`, to `POST /login/worker` and gets the token.
+
+Keep the code in memory between the two steps only, never on disk.
+
+#### `POST /login/workers`
 
 ```json
-{ "pin": "04718263", "device_name": "Samsung A54" }
+{ "code": "depot-2027" }
 ```
 
 | Field | Rules |
 | --- | --- |
-| `pin` | Required, exactly 8 digits. Send it as a **string**: it can start with 0. |
+| `code` | Required, up to 255 characters |
+
+Response `200`, sorted by name:
+
+```json
+{ "data": [{ "id": 2, "name": "Bernard Marie" }, { "id": 1, "name": "Dupont Alain" }] }
+```
+
+A wrong code returns `422` with `errors.code`.
+
+#### `POST /login/worker`
+
+```json
+{ "code": "depot-2027", "employee_id": 1, "device_name": "Samsung A54" }
+```
+
+| Field | Rules |
+| --- | --- |
+| `code` | Required, the same shared code |
+| `employee_id` | Required, an `id` from the list |
 | `device_name` | Required, up to 255 characters. `Build.MODEL` is a good value. |
 
 Response `200`:
@@ -92,7 +125,13 @@ Response `200`:
 
 Store the whole token, including the number and the `|`. It lasts 180 days and cannot be refreshed: the person signs in again.
 
-A wrong PIN returns `422` with `errors.pin`.
+A wrong code returns `422` with `errors.code`. A worker removed in the meantime returns `422` with `errors.employee_id`: reload the list.
+
+Anyone who has the code can sign in as any worker. Change the code if it leaks out of the team.
+
+#### Personal PIN (kept aside)
+
+`POST /login/pin` with `{ "pin": "04718263", "device_name": "Samsung A54" }` still works: the PIN alone identifies the worker. Its buttons are hidden in the admin panel for now (see `ViewEmployee`), so new PINs cannot be generated there. The app does not need it.
 
 ### Planner: `POST /login/password`
 
@@ -105,7 +144,7 @@ A wrong PIN returns `422` with `errors.pin`.
 1. Send the username and password without `code`.
 2. If the response is `422` with `errors.code`, ask for the 6-digit code and send everything again.
 
-The response is the same as for a PIN, with `"type": "user"`. Wrong credentials return `422` with `errors.username`. A user without access to the planning gets `403`.
+The response is the same as for a worker, with `"type": "user"`. Wrong credentials return `422` with `errors.username`. A user without access to the planning gets `403`.
 
 ### Login limits
 
@@ -113,10 +152,11 @@ Only failed attempts (`422`) count, including those with a missing or badly form
 
 | Login | Limit |
 | --- | --- |
+| Shared code (both steps together) | 5 failures per minute and 30 per hour, per IP address |
 | PIN | 5 failures per minute and 30 per hour, per IP address |
 | Password | 5 failures per minute per username and IP address, 30 per minute per IP address |
 
-Over the limit, the response is `429`, even with the right PIN. Wait for the number of seconds in the `Retry-After` header. Check that the PIN has 8 digits before sending it, because phones on the same Wi-Fi share the limit.
+Over the limit, the response is `429`, even with the right code. Wait for the number of seconds in the `Retry-After` header. Phones on the same Wi-Fi share the limit, so do not send an empty code.
 
 ### `GET /me`
 
@@ -134,7 +174,7 @@ Returns `204` without a body. Only the token used for the request is revoked.
 
 ### When a token stops working
 
-Any request returns `401` once the token has expired or been revoked. Generating a new PIN for a worker, or removing it, signs out all their devices. On `401`, delete the stored token and show the login screen.
+Any request returns `401` once the token has expired or been revoked. Changing the shared code does **not** sign out the devices already signed in. Generating a new PIN for a worker, or removing it, signs out all their devices. On `401`, delete the stored token and show the login screen.
 
 ## The task object
 
@@ -332,7 +372,7 @@ Errors have a `message`. Validation errors also have `errors`, with a list of me
 | `429` | Too many failed logins | Wait for `Retry-After` seconds |
 | `5xx` | Server error | Offer to retry |
 
-Use the status and the keys of `errors` in code, never the text. Messages specific to this application are in French (wrong PIN, overlap, ineligible task), but general ones such as "The date field is required." are in English, so write your own French text for those.
+Use the status and the keys of `errors` in code, never the text. Messages specific to this application are in French (wrong code, overlap, ineligible task), but general ones such as "The date field is required." are in English, so write your own French text for those.
 
 On a development server, some errors also contain `exception`, `file` and `trace`. Ignore them.
 
@@ -358,7 +398,14 @@ dependencies {
 
 ```kotlin
 @Serializable
-data class PinLogin(val pin: String, @SerialName("device_name") val deviceName: String)
+data class WorkerCode(val code: String)
+
+@Serializable
+data class WorkerLogin(
+    val code: String,
+    @SerialName("employee_id") val employeeId: Long,
+    @SerialName("device_name") val deviceName: String,
+)
 
 @Serializable
 data class PasswordLogin(
@@ -472,8 +519,11 @@ data class ApiError(val message: String = "", val errors: Map<String, List<Strin
 
 ```kotlin
 interface PlanningApi {
-    @POST("login/pin")
-    suspend fun loginWithPin(@Body body: PinLogin): Session
+    @POST("login/workers")
+    suspend fun workers(@Body body: WorkerCode): Envelope<List<NamedRef>>
+
+    @POST("login/worker")
+    suspend fun loginAsWorker(@Body body: WorkerLogin): Session
 
     @POST("login/password")
     suspend fun loginWithPassword(@Body body: PasswordLogin): Session
@@ -538,7 +588,7 @@ val api = Retrofit.Builder()
     .create(PlanningApi::class.java)
 ```
 
-Keep the token out of logs and out of Android backups, and never store the PIN or password.
+Keep the token out of logs and out of Android backups, and never store the code or password.
 
 ### Handling errors
 
@@ -546,13 +596,13 @@ Methods that return the body directly throw `HttpException` for an error status,
 
 ```kotlin
 try {
-    api.loginWithPin(PinLogin(pin, Build.MODEL))
+    workers = api.workers(WorkerCode(code)).data
 } catch (e: HttpException) {
     when (e.code()) {
         422 -> {
             val error = e.response()?.errorBody()?.string()
                 ?.let { json.decodeFromString<ApiError>(it) }
-            showPinError(error?.errors?.get("pin")?.firstOrNull())
+            showCodeError(error?.errors?.get("code")?.firstOrNull())
         }
         429 -> showWait(e.response()?.headers()?.get("Retry-After")?.toIntOrNull() ?: 60)
         else -> showGenericError()
@@ -576,14 +626,15 @@ try {
 </manifest>
 ```
 
-Use HTTPS in production: the PIN is sent at sign-in and the token with every request.
+Use HTTPS in production: the code is sent at sign-in and the token with every request.
 
 ## Suggested screens
 
 | Screen | Calls |
 | --- | --- |
 | Start | `GET /me` if a token is stored, otherwise the login screen |
-| Login | `POST /login/pin`, with a link to the password login for planners |
+| Login | Code field, `POST /login/workers`, with a link to the password login for planners |
+| Pick your name | List from `POST /login/workers` (a search field helps with many workers), then `POST /login/worker` |
 | My week (main screen) | `GET /planning-entries?from=<Monday>&to=<Sunday>`: all tasks, with a **Retour** button on those where `can.give_feedback` is true |
 | To report (optional shortcut) | `GET /planning-entries?awaiting_feedback=1`: only the tasks still waiting for feedback; `meta.total` gives the badge number |
 | Task | `GET /planning-entries/{id}`, with the same **Retour** button |

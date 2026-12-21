@@ -16,11 +16,14 @@ final class ViewEmployee extends ViewRecord
 {
     protected static string $resource = EmployeeResource::class;
 
+    /**
+     * The PIN buttons are hidden while the workers sign in with the shared code: remove hidden() to bring them back.
+     */
     protected function getHeaderActions(): array
     {
         return [
-            GenerateEmployeePinAction::make(),
-            RevokeEmployeePinAction::make(),
+            GenerateEmployeePinAction::make()->hidden(),
+            RevokeEmployeePinAction::make()->hidden(),
             EditAction::make()
                 ->icon(Heroicon::PencilSquare),
             DeleteAction::make()

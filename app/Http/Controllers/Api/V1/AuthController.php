@@ -7,10 +7,13 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\PasswordLoginRequest;
 use App\Http\Requests\Api\PinLoginRequest;
+use App\Http\Requests\Api\WorkerCodeRequest;
+use App\Http\Requests\Api\WorkerLoginRequest;
 use App\Http\Resources\AccountResource;
 use App\Models\Employee;
 use App\Models\User;
 use App\Services\EmployeePinService;
+use App\Services\WorkerAccessCodeService;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +25,39 @@ final class AuthController extends Controller
 {
     private const int TOKEN_LIFETIME_IN_DAYS = 180;
 
+    /**
+     * First step of the worker login: the shared code opens the list of workers.
+     */
+    public function workers(WorkerCodeRequest $request, WorkerAccessCodeService $accessCode): JsonResponse
+    {
+        $this->ensureAccessCodeIsValid($accessCode, $request->string('code')->toString());
+
+        $workers = Employee::query()->orderBy('last_name')->orderBy('first_name')->get(['id', 'last_name', 'first_name']);
+
+        return response()->json([
+            'data' => $workers->map(fn (Employee $worker): array => ['id' => $worker->id, 'name' => $worker->full_name]),
+        ]);
+    }
+
+    /**
+     * Second step of the worker login: the shared code again, with the name the worker picked.
+     */
+    public function worker(WorkerLoginRequest $request, WorkerAccessCodeService $accessCode): JsonResponse
+    {
+        $this->ensureAccessCodeIsValid($accessCode, $request->string('code')->toString());
+
+        $employee = Employee::query()->find($request->integer('employee_id'));
+
+        if (! $employee instanceof Employee) {
+            throw ValidationException::withMessages(['employee_id' => 'Ouvrier inconnu.']);
+        }
+
+        return $this->issueToken($employee, $request->string('device_name')->toString());
+    }
+
+    /**
+     * Kept aside: a personal PIN per worker, in place of the shared code.
+     */
     public function pin(PinLoginRequest $request, EmployeePinService $pins): JsonResponse
     {
         $employee = $pins->find($request->string('pin')->toString());
@@ -59,6 +95,13 @@ final class AuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return response()->noContent();
+    }
+
+    private function ensureAccessCodeIsValid(WorkerAccessCodeService $accessCode, string $code): void
+    {
+        if (! $accessCode->matches($code)) {
+            throw ValidationException::withMessages(['code' => 'Code incorrect.']);
+        }
     }
 
     /**

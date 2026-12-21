@@ -90,6 +90,11 @@ final class AppServiceProvider extends ServiceProvider
     {
         $failed = fn (Response $response): bool => $response->getStatusCode() === Response::HTTP_UNPROCESSABLE_ENTITY;
 
+        RateLimiter::for('worker-login', fn (Request $request): array => [
+            Limit::perMinute(5)->by('minute:'.$request->ip())->after($failed),
+            Limit::perHour(30)->by('hour:'.$request->ip())->after($failed),
+        ]);
+
         RateLimiter::for('pin-login', fn (Request $request): array => [
             Limit::perMinute(5)->by('minute:'.$request->ip())->after($failed),
             Limit::perHour(30)->by('hour:'.$request->ip())->after($failed),

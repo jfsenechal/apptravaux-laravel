@@ -191,6 +191,7 @@ Any request returns `401` once the token has expired or been revoked. Changing t
   "employees": [{ "id": 1, "name": "Dupont Alain" }],
   "is_eligible": true,
   "duration_minutes": null,
+  "feedback_comment": null,
   "has_feedback": false,
   "feedback_by": null,
   "can": { "update": false, "delete": false, "give_feedback": true }
@@ -210,6 +211,7 @@ Any request returns `401` once the token has expired or been revoked. Changing t
 | `employees` | list | Assigned workers, sorted by name |
 | `is_eligible` | boolean | Only eligible tasks accept feedback |
 | `duration_minutes` | integer or null | Real duration, null until feedback is sent |
+| `feedback_comment` | string or null | Comment sent with the feedback |
 | `has_feedback` | boolean | |
 | `feedback_by` | object or null | The worker who sent the latest feedback. Null if there is none or if a planner entered it |
 | `can` | object | What the signed-in account may do with this task |
@@ -256,13 +258,14 @@ Returns `{ "data": { task } }`. A worker gets `404` for a task they are not assi
 ### `PUT /planning-entries/{id}/feedback`
 
 ```json
-{ "date": "2026-04-15", "duration_minutes": 135 }
+{ "date": "2026-04-15", "duration_minutes": 135, "feedback_comment": "Haie plus longue que prévu" }
 ```
 
 | Field | Rules |
 | --- | --- |
 | `date` | Required. The day the work was really done. |
 | `duration_minutes` | Required, 1 to 1440 |
+| `feedback_comment` | Optional, up to 2000 characters. Leaving it out or sending `null` clears the previous comment. |
 
 Returns `200` with the updated task in `data`. Planners also get `warnings` (see below).
 
@@ -278,7 +281,7 @@ Good to know for the form:
 | --- | --- |
 | `403` | The task is not eligible, or the planner did not create it |
 | `404` | The worker is not assigned to the task, or it was deleted |
-| `422` | Invalid date or duration |
+| `422` | Invalid date, duration or comment |
 
 ## Managing tasks (planners)
 

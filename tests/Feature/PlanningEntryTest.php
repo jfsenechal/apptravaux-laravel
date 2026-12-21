@@ -537,6 +537,7 @@ describe('workers feedback', function () {
             ->callAction(TestAction::make('feedback')->table($this->entry), [
                 'date' => '2026-04-16',
                 'duration_minutes' => 210,
+                'feedback_comment' => 'Terrain détrempé',
             ])
             ->assertHasNoFormErrors()
             ->assertNotified('Retour enregistré.');
@@ -545,7 +546,8 @@ describe('workers feedback', function () {
 
         expect($this->entry->duration_minutes)->toBe(210)
             ->and($this->entry->date->toDateString())->toBe('2026-04-16')
-            ->and($this->entry->effective_minutes)->toBe(210);
+            ->and($this->entry->effective_minutes)->toBe(210)
+            ->and($this->entry->feedback_comment)->toBe('Terrain détrempé');
     });
 
     it('prefills the planned date and validates the duration', function (mixed $duration, string $rule) {

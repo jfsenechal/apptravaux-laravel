@@ -24,6 +24,7 @@ final class PlanningFeedbackRequest extends FormRequest
         return [
             'date' => ['required', 'date_format:Y-m-d'],
             'duration_minutes' => ['required', 'integer', 'between:1,1440'],
+            'feedback_comment' => ['nullable', 'string', 'max:2000'],
         ];
     }
 }

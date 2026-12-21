@@ -75,6 +75,10 @@ final class PlanningEntryInfolist
                         TextEntry::make('feedbackEmployee.full_name')
                             ->label('Retour envoyé par')
                             ->visible(fn (PlanningEntry $record): bool => $record->feedback_employee_id !== null),
+                        TextEntry::make('feedback_comment')
+                            ->label('Commentaire (retour des ouvriers)')
+                            ->columnSpanFull()
+                            ->visible(fn (PlanningEntry $record): bool => filled($record->feedback_comment)),
                         TextEntry::make('creator.name')->label('Encodé par'),
                         TextEntry::make('created_at')->label('Créée le')->dateTime('d/m/Y H:i'),
                     ]),

@@ -13,7 +13,7 @@ use App\Models\User;
 use App\Services\Planning\PlanningWorkloadService;
 
 /**
- * Workers' feedback on an eligible task: its real duration and the day it was carried out.
+ * Workers' feedback on an eligible task: its real duration, the day it was carried out and an optional comment.
  */
 final class PlanningFeedbackController extends Controller
 {
@@ -25,6 +25,7 @@ final class PlanningFeedbackController extends Controller
         $planningEntry->update([
             'date' => $request->validated('date'),
             'duration_minutes' => $request->integer('duration_minutes'),
+            'feedback_comment' => $request->validated('feedback_comment'),
             'feedback_employee_id' => $sender instanceof Employee ? $sender->id : null,
         ]);
 

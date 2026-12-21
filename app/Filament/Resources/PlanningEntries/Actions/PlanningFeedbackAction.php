@@ -8,12 +8,13 @@ use App\Models\PlanningEntry;
 use App\Services\Planning\PlanningWorkloadService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 
 /**
- * Workers' feedback: how long the task really took, and on which day it was carried out.
+ * Workers' feedback: how long the task really took, on which day it was carried out, and an optional comment.
  */
 final class PlanningFeedbackAction
 {
@@ -30,6 +31,7 @@ final class PlanningFeedbackAction
             ->fillForm(fn (PlanningEntry $record): array => [
                 'date' => $record->date,
                 'duration_minutes' => $record->duration_minutes,
+                'feedback_comment' => $record->feedback_comment,
             ])
             ->schema([
                 DatePicker::make('date')
@@ -45,11 +47,16 @@ final class PlanningFeedbackAction
                     ->minValue(1)
                     ->maxValue(24 * 60)
                     ->suffix('minutes'),
+                Textarea::make('feedback_comment')
+                    ->label('Commentaire')
+                    ->rows(3)
+                    ->maxLength(2000),
             ])
             ->action(function (array $data, PlanningEntry $record): void {
                 $record->update([
                     'date' => $data['date'],
                     'duration_minutes' => (int) $data['duration_minutes'],
+                    'feedback_comment' => $data['feedback_comment'] ?? null,
                     'feedback_employee_id' => null,
                 ]);
 

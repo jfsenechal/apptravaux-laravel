@@ -107,15 +107,17 @@ describe('workers', function () {
         Absence::factory()->for($worker)->create(['starts_on' => '2026-04-16', 'ends_on' => '2026-04-16']);
         Sanctum::actingAs($worker);
 
-        putJson("/api/v1/planning-entries/{$entry->id}/feedback", ['date' => '2026-04-16', 'duration_minutes' => 135])
+        putJson("/api/v1/planning-entries/{$entry->id}/feedback", ['date' => '2026-04-16', 'duration_minutes' => 135, 'feedback_comment' => 'Haie plus longue que prévu'])
             ->assertOk()
             ->assertJsonPath('data.has_feedback', true)
+            ->assertJsonPath('data.feedback_comment', 'Haie plus longue que prévu')
             ->assertJsonPath('data.feedback_by.id', $worker->id)
             ->assertJsonMissingPath('warnings');
 
         expect($entry->refresh())
             ->duration_minutes->toBe(135)
             ->feedback_employee_id->toBe($worker->id)
+            ->feedback_comment->toBe('Haie plus longue que prévu')
             ->date->toDateString()->toBe('2026-04-16');
     });
 
@@ -142,6 +144,15 @@ describe('workers', function () {
         putJson("/api/v1/planning-entries/{$entry->id}/feedback", ['date' => '2026-04-15', 'duration_minutes' => $duration])
             ->assertJsonValidationErrors('duration_minutes');
     })->with([0, 1441, null]);
+
+    it('rejects a comment longer than 2000 characters', function () {
+        $worker = Employee::factory()->create();
+        $entry = taskFor($worker);
+        Sanctum::actingAs($worker);
+
+        putJson("/api/v1/planning-entries/{$entry->id}/feedback", ['date' => '2026-04-15', 'duration_minutes' => 60, 'feedback_comment' => str_repeat('a', 2001)])
+            ->assertJsonValidationErrors('feedback_comment');
+    });
 
     it('returns 403 when they try to manage the planning', function () {
         $worker = Employee::factory()->create();

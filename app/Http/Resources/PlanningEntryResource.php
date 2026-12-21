@@ -36,6 +36,7 @@ final class PlanningEntryResource extends JsonResource
                 ->values(),
             'is_eligible' => $this->is_eligible,
             'duration_minutes' => $this->duration_minutes,
+            'feedback_comment' => $this->feedback_comment,
             'has_feedback' => $this->hasFeedback(),
             'feedback_by' => $this->feedbackEmployee === null ? null : [
                 'id' => $this->feedbackEmployee->id,

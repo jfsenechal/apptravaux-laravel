@@ -29,9 +29,9 @@ final class TaskCalendar extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendar;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tâches';
+    protected static string|UnitEnum|null $navigationGroup = 'Planning';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     protected static ?string $navigationLabel = 'Calendrier';
 

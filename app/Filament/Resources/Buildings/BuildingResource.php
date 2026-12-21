@@ -23,7 +23,7 @@ final class BuildingResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Paramètres';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 7;
 
     protected static ?string $modelLabel = 'bâtiment';
 

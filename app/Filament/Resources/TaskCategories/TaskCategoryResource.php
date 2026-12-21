@@ -21,9 +21,9 @@ final class TaskCategoryResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tâches';
+    protected static string|UnitEnum|null $navigationGroup = 'Planning';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 5;
 
     protected static ?string $navigationLabel = 'Catégories';
 

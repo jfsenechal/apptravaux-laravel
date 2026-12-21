@@ -24,9 +24,9 @@ final class TaskEligibility extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQuestionMarkCircle;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Tâches';
+    protected static string|UnitEnum|null $navigationGroup = 'Planning';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 6;
 
     protected static ?string $navigationLabel = 'Éligibilité';
 

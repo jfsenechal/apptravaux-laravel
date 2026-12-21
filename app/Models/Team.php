@@ -24,11 +24,11 @@ final class Team extends Model
     }
 
     /**
-     * @return HasMany<PlanningEntry, $this>
+     * @return HasMany<Task, $this>
      */
-    public function planningEntries(): HasMany
+    public function tasks(): HasMany
     {
-        return $this->hasMany(PlanningEntry::class);
+        return $this->hasMany(Task::class);
     }
 
     protected function casts(): array

@@ -8,8 +8,8 @@ use App\Enums\WorkflowState;
 use App\Models\Document;
 use App\Models\Employee;
 use App\Models\Intervention;
-use App\Models\PlanningCategory;
-use App\Models\PlanningEntry;
+use App\Models\Task;
+use App\Models\TaskCategory;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\LegacyImportService;
@@ -219,7 +219,7 @@ it('imports users with their mapped roles and keeps only bcrypt passwords', func
     artisan('app:import-legacy', ['--files' => $this->filesPath])->assertSuccessful();
 
     $redacteur = User::query()->where('username', 'vroquet')->sole();
-    expect($redacteur->roles->all())->toBe([Role::Redacteur, Role::Planning])
+    expect($redacteur->roles->all())->toBe([Role::Redacteur, Role::Task])
         ->and($redacteur->name)->toBe('Vincent Roquet')
         ->and($redacteur->notify_by_email)->toBeFalse()
         ->and($redacteur->getAuthPassword())->toStartWith('$2y$');
@@ -282,10 +282,10 @@ it('skips documents when no files folder is given', function () {
         ->and(Intervention::query()->count())->toBe(2);
 });
 
-it('imports employees, absences and planning entries', function () {
+it('imports employees, absences and tasks', function () {
     artisan('app:import-legacy')->assertSuccessful();
 
-    $entry = PlanningEntry::query()->with(['employees', 'category'])->findOrFail(2);
+    $entry = Task::query()->with(['employees', 'category'])->findOrFail(2);
     expect($entry->category->name)->toBe('Voirie')
         ->and($entry->team_id)->toBeNull()
         ->and($entry->location)->toBe('Place de la Fraternité à Marloie')
@@ -298,27 +298,27 @@ it('imports employees, absences and planning entries', function () {
 
     expect(Team::query()->count())->toBe(11);
 
-    $generic = PlanningEntry::query()->findOrFail(3);
+    $generic = Task::query()->findOrFail(3);
     expect($generic->period)->toBe(DayPeriod::FullDay);
 
-    $secondDay = PlanningEntry::query()->with('employees')->where('description', 'Taille des arbustes')->whereKeyNot(2)->sole();
+    $secondDay = Task::query()->with('employees')->where('description', 'Taille des arbustes')->whereKeyNot(2)->sole();
     expect($secondDay->id)->not->toBe(2)
         ->and($secondDay->date->toDateString())->toBe('2023-03-30')
         ->and($secondDay->period)->toBe(DayPeriod::Morning)
         ->and($secondDay->employees->pluck('last_name')->all())->toBe(['ANTOINE']);
 
-    expect(PlanningEntry::query()->where('description', 'Sans date')->exists())->toBeFalse();
+    expect(Task::query()->where('description', 'Sans date')->exists())->toBeFalse();
 });
 
-it('links planning entries to the planning category of the same name and creates the missing ones', function () {
-    $category = PlanningCategory::factory()->create(['name' => 'Cimetières']);
+it('links tasks to the task category of the same name and creates the missing ones', function () {
+    $category = TaskCategory::factory()->create(['name' => 'Cimetières']);
     DB::connection('legacy')->table('category_planning')->insert(['id' => 7, 'name' => 'Cimetières']);
     DB::connection('legacy')->table('intervention_planning')->where('id', 2)->update(['category_id' => 7]);
 
     artisan('app:import-legacy')->assertSuccessful();
 
-    expect(PlanningEntry::query()->where('description', 'Taille des arbustes')->pluck('planning_category_id')->all())->toBe([$category->id, $category->id])
-        ->and(PlanningEntry::query()->findOrFail(3)->category->name)->toBe('Voirie');
+    expect(Task::query()->where('description', 'Taille des arbustes')->pluck('task_category_id')->all())->toBe([$category->id, $category->id])
+        ->and(Task::query()->findOrFail(3)->category->name)->toBe('Voirie');
 });
 
 it('fills the fixed crews once their workers are imported, also after a purge', function () {

@@ -77,9 +77,9 @@ final class User extends Authenticatable implements FilamentUser, HasAppAuthenti
         return $this->hasAnyRole(...Role::creatorRoles());
     }
 
-    public function canUsePlanning(): bool
+    public function canUseTasks(): bool
     {
-        return $this->hasAnyRole(Role::Admin, Role::Planning);
+        return $this->hasAnyRole(Role::Admin, Role::Task);
     }
 
     /**
@@ -91,11 +91,11 @@ final class User extends Authenticatable implements FilamentUser, HasAppAuthenti
     }
 
     /**
-     * @return HasMany<PlanningEntry, $this>
+     * @return HasMany<Task, $this>
      */
-    public function planningEntries(): HasMany
+    public function tasks(): HasMany
     {
-        return $this->hasMany(PlanningEntry::class);
+        return $this->hasMany(Task::class);
     }
 
     public function getAppAuthenticationSecret(): ?string

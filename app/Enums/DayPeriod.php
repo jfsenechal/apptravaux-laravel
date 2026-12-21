@@ -7,7 +7,7 @@ namespace App\Enums;
 use Filament\Support\Contracts\HasLabel;
 
 /**
- * Part of the day a planning entry is scheduled for. The exact time is only known
+ * Part of the day a task is scheduled for. The exact time is only known
  * from the workers' feedback (duration in minutes).
  */
 enum DayPeriod: string implements HasLabel

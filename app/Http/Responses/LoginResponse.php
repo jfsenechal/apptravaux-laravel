@@ -14,7 +14,7 @@ final class LoginResponse implements LoginResponseContract
 {
     /**
      * Land on the interventions list, unless the user asked for a specific page before logging in.
-     * Users who may not list the interventions (planning role only) land on the dashboard.
+     * Users who may not list the interventions (task role only) land on the dashboard.
      */
     public function toResponse($request): RedirectResponse|Redirector
     {

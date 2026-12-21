@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\ApiIndexController;
 use App\Http\Controllers\Api\V1\AuthController;
-use App\Http\Controllers\Api\V1\PlanningEntryController;
-use App\Http\Controllers\Api\V1\PlanningFeedbackController;
-use App\Http\Controllers\Api\V1\PlanningOptionsController;
+use App\Http\Controllers\Api\V1\TaskController;
+use App\Http\Controllers\Api\V1\TaskFeedbackController;
+use App\Http\Controllers\Api\V1\TaskOptionsController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
@@ -20,8 +20,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::get('/me', [AuthController::class, 'me'])->name('me');
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-        Route::get('/planning-options', PlanningOptionsController::class)->name('planning-options');
-        Route::apiResource('planning-entries', PlanningEntryController::class);
-        Route::put('/planning-entries/{planning_entry}/feedback', [PlanningFeedbackController::class, 'update'])->name('planning-entries.feedback.update');
+        Route::get('/task-options', TaskOptionsController::class)->name('task-options');
+        Route::apiResource('tasks', TaskController::class);
+        Route::put('/tasks/{task}/feedback', [TaskFeedbackController::class, 'update'])->name('tasks.feedback.update');
     });
 });

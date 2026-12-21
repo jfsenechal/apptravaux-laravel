@@ -19,7 +19,7 @@ beforeEach(function () {
         'C1' => User::factory()->contributeur()->create(),
         'C2' => User::factory()->contributeur()->create(),
         'L' => User::factory()->lecteur()->create(),
-        'P' => User::factory()->planning()->create(),
+        'P' => User::factory()->taskManager()->create(),
     ];
 
     $make = fn (string $creator, WorkflowState $state): Intervention => Intervention::factory()
@@ -55,7 +55,7 @@ it('applies the visibility rule per role', function (string $user, array $visibl
     'contributeur 1' => ['C1', ['i2']],
     'contributeur 2' => ['C2', ['i5', 'i6']],
     'lecteur' => ['L', ['i1', 'i6']],
-    'planning only' => ['P', []],
+    'tasks only' => ['P', []],
 ]);
 
 it('lists only visible interventions on the table', function () {
@@ -79,7 +79,7 @@ it('lists refused interventions through the validation filter', function () {
         ->assertCanNotSeeTableRecords([$this->interventions['i6']]);
 });
 
-it('forbids planning-only users from the intervention list', function () {
+it('forbids task-only users from the intervention list', function () {
     actingAs($this->users['P']);
 
     $this->get(InterventionResource::getUrl('index'))->assertForbidden();

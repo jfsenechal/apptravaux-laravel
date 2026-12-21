@@ -22,7 +22,7 @@ final class TeamResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Planning';
+    protected static string|UnitEnum|null $navigationGroup = 'Tâches';
 
     protected static ?int $navigationSort = 3;
 

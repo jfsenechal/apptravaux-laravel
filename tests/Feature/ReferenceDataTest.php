@@ -13,11 +13,11 @@ use App\Filament\Resources\Employees\RelationManagers\AbsencesRelationManager;
 use App\Filament\Resources\Interventions\InterventionResource;
 use App\Filament\Resources\Interventions\Pages\CreateIntervention;
 use App\Filament\Resources\Places\PlaceResource;
-use App\Filament\Resources\PlanningCategories\Pages\ManagePlanningCategories;
-use App\Filament\Resources\PlanningCategories\PlanningCategoryResource;
-use App\Filament\Resources\PlanningEntries\Pages\CreatePlanningEntry;
-use App\Filament\Resources\PlanningEntries\PlanningEntryResource;
 use App\Filament\Resources\Services\ServiceResource;
+use App\Filament\Resources\TaskCategories\Pages\ManageTaskCategories;
+use App\Filament\Resources\TaskCategories\TaskCategoryResource;
+use App\Filament\Resources\Tasks\Pages\CreateTask;
+use App\Filament\Resources\Tasks\TaskResource;
 use App\Filament\Resources\Teams\Pages\ManageTeams;
 use App\Filament\Resources\Teams\TeamResource;
 use App\Filament\Resources\Users\Pages\CreateUser;
@@ -26,8 +26,8 @@ use App\Filament\Resources\Villages\Pages\ManageVillages;
 use App\Filament\Resources\Villages\VillageResource;
 use App\Models\Employee;
 use App\Models\Intervention;
-use App\Models\PlanningCategory;
-use App\Models\PlanningEntry;
+use App\Models\Task;
+use App\Models\TaskCategory;
 use App\Models\Team;
 use App\Models\User;
 use Filament\Actions\CreateAction;
@@ -45,13 +45,13 @@ it('forbids reference data and users to non-admins', function (string $url) {
 
     $this->get($url)->assertForbidden();
 })->with([
-    'planning categories' => fn () => PlanningCategoryResource::getUrl('index'),
+    'task categories' => fn () => TaskCategoryResource::getUrl('index'),
     'users' => fn () => UserResource::getUrl('index'),
     'places' => fn () => PlaceResource::getUrl('index'),
 ]);
 
-it('lets planning users browse teams and villages without managing them', function (string $page, string $resource) {
-    actingAs(User::factory()->planning()->create());
+it('lets task users browse teams and villages without managing them', function (string $page, string $resource) {
+    actingAs(User::factory()->taskManager()->create());
 
     $this->get($resource::getUrl('index'))->assertOk();
 
@@ -84,25 +84,25 @@ it('labels the submit buttons of create pages', function (string $page) {
     'users' => [CreateUser::class],
     'employees' => [CreateEmployee::class],
     'interventions' => [CreateIntervention::class],
-    'planning entries' => [CreatePlanningEntry::class],
+    'tasks' => [CreateTask::class],
 ]);
 
-describe('planning categories', function () {
-    it('creates, renames and deletes a planning category', function () {
-        livewire(ManagePlanningCategories::class)
+describe('task categories', function () {
+    it('creates, renames and deletes a task category', function () {
+        livewire(ManageTaskCategories::class)
             ->callAction(CreateAction::class, data: ['name' => 'Cimetières'])
             ->assertHasNoFormErrors();
 
-        $category = PlanningCategory::query()->where('name', 'Cimetières')->sole();
+        $category = TaskCategory::query()->where('name', 'Cimetières')->sole();
 
-        livewire(ManagePlanningCategories::class)
+        livewire(ManageTaskCategories::class)
             ->loadTable()
             ->callAction(TestAction::make(EditAction::class)->table($category), data: ['name' => 'Cimetières et ossuaires'])
             ->assertHasNoFormErrors();
 
         expect($category->refresh()->name)->toBe('Cimetières et ossuaires');
 
-        livewire(ManagePlanningCategories::class)
+        livewire(ManageTaskCategories::class)
             ->loadTable()
             ->callAction(TestAction::make(DeleteAction::class)->table($category));
 
@@ -110,18 +110,18 @@ describe('planning categories', function () {
     });
 
     it('requires a unique name', function () {
-        PlanningCategory::factory()->create(['name' => 'Ouvriers']);
+        TaskCategory::factory()->create(['name' => 'Ouvriers']);
 
-        livewire(ManagePlanningCategories::class)
+        livewire(ManageTaskCategories::class)
             ->callAction(CreateAction::class, data: ['name' => 'Ouvriers'])
             ->assertHasFormErrors(['name' => 'unique']);
     });
 
-    it('refuses to delete a category used by the planning', function () {
-        $category = PlanningCategory::factory()->create();
-        PlanningEntry::factory()->create(['planning_category_id' => $category->id]);
+    it('refuses to delete a category used by a task', function () {
+        $category = TaskCategory::factory()->create();
+        Task::factory()->create(['task_category_id' => $category->id]);
 
-        livewire(ManagePlanningCategories::class)
+        livewire(ManageTaskCategories::class)
             ->loadTable()
             ->callAction(TestAction::make(DeleteAction::class)->table($category))
             ->assertNotified('Impossible de supprimer : élément utilisé.');
@@ -176,9 +176,9 @@ it('shows a worker with their teams and absences', function () {
         ->assertSee('Congé annuel');
 });
 
-it('refuses to delete a team used by the planning', function () {
+it('refuses to delete a team used by a task', function () {
     $team = Team::factory()->create();
-    PlanningEntry::factory()->create(['team_id' => $team->id]);
+    Task::factory()->create(['team_id' => $team->id]);
 
     livewire(ManageTeams::class)
         ->loadTable()
@@ -194,8 +194,8 @@ it('renders every resource page for an admin', function (string $url) {
     'interventions' => fn () => InterventionResource::getUrl('index'),
     'intervention create' => fn () => InterventionResource::getUrl('create'),
     'intervention view' => fn () => InterventionResource::getUrl('view', ['record' => Intervention::factory()->create()]),
-    'planning' => fn () => PlanningEntryResource::getUrl('index'),
-    'planning view' => fn () => PlanningEntryResource::getUrl('view', ['record' => PlanningEntry::factory()->create()]),
+    'tasks' => fn () => TaskResource::getUrl('index'),
+    'task view' => fn () => TaskResource::getUrl('view', ['record' => Task::factory()->create()]),
     'employees' => fn () => EmployeeResource::getUrl('index'),
     'employee create' => fn () => EmployeeResource::getUrl('create'),
     'employee edit' => fn () => EmployeeResource::getUrl('edit', ['record' => Employee::factory()->create()]),

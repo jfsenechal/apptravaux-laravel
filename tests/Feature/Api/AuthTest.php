@@ -43,7 +43,7 @@ it('signs in the worker picked after the shared code', function () {
 
     $token = postJson('/api/v1/login/worker', ['code' => 'depot-2027', 'employee_id' => $worker->id, 'device_name' => 'Samsung A54'])
         ->assertOk()
-        ->assertJsonPath('account', ['type' => 'worker', 'id' => $worker->id, 'name' => 'Dupont Alain', 'can_manage_planning' => false])
+        ->assertJsonPath('account', ['type' => 'worker', 'id' => $worker->id, 'name' => 'Dupont Alain', 'can_manage_tasks' => false])
         ->json('token');
 
     getJson('/api/v1/me', ['Authorization' => "Bearer {$token}"])->assertOk()->assertJsonPath('data.id', $worker->id);
@@ -94,7 +94,7 @@ it('signs a worker in with the PIN alone', function () {
 
     $token = postJson('/api/v1/login/pin', ['pin' => $pin, 'device_name' => 'Samsung A54'])
         ->assertOk()
-        ->assertJsonPath('account', ['type' => 'worker', 'id' => $worker->id, 'name' => 'Dupont Alain', 'can_manage_planning' => false])
+        ->assertJsonPath('account', ['type' => 'worker', 'id' => $worker->id, 'name' => 'Dupont Alain', 'can_manage_tasks' => false])
         ->json('token');
 
     getJson('/api/v1/me', ['Authorization' => "Bearer {$token}"])
@@ -133,21 +133,21 @@ it('refuses the old PIN and token once the PIN is changed or revoked', function 
 })->with(['generate', 'revoke']);
 
 it('signs a planner in with a password', function () {
-    passwordLogin(User::factory()->planning()->create())
+    passwordLogin(User::factory()->taskManager()->create())
         ->assertOk()
         ->assertJsonPath('account.type', 'user')
-        ->assertJsonPath('account.can_manage_planning', true)
+        ->assertJsonPath('account.can_manage_tasks', true)
         ->assertJsonStructure(['token', 'expires_at']);
 });
 
 it('rejects a wrong password', function () {
-    passwordLogin(User::factory()->planning()->create(), ['password' => 'wrong'])
+    passwordLogin(User::factory()->taskManager()->create(), ['password' => 'wrong'])
         ->assertJsonValidationErrors(['username' => 'Identifiants incorrects.']);
 
     assertDatabaseCount('personal_access_tokens', 0);
 });
 
-it('returns 403 to a user without access to the planning', function () {
+it('returns 403 to a user without access to the tasks', function () {
     passwordLogin(User::factory()->lecteur()->create())->assertForbidden();
 
     assertDatabaseCount('personal_access_tokens', 0);
@@ -155,7 +155,7 @@ it('returns 403 to a user without access to the planning', function () {
 
 it('requires the second factor of the users who enabled it', function () {
     $secret = app(Google2FA::class)->generateSecretKey();
-    $user = User::factory()->planning()->create(['app_authentication_secret' => $secret]);
+    $user = User::factory()->taskManager()->create(['app_authentication_secret' => $secret]);
 
     passwordLogin($user)->assertJsonValidationErrors('code');
     passwordLogin($user, ['code' => '000000'])->assertJsonValidationErrors('code');
@@ -173,7 +173,7 @@ it('revokes the token on logout', function () {
 });
 
 it('hides the PIN buttons of a worker in the panel', function (bool $hasPin) {
-    actingAs(User::factory()->planning()->create());
+    actingAs(User::factory()->taskManager()->create());
     $worker = Employee::factory()->create();
 
     if ($hasPin) {

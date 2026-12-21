@@ -40,7 +40,7 @@ final class TeamsTable
                 EditAction::make(),
                 DeleteAction::make()
                     ->before(function (DeleteAction $action, Team $record): void {
-                        if ($record->planningEntries()->exists()) {
+                        if ($record->tasks()->exists()) {
                             Notification::make()
                                 ->danger()
                                 ->title('Impossible de supprimer : élément utilisé.')
@@ -54,7 +54,7 @@ final class TeamsTable
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
                         ->before(function (DeleteBulkAction $action, Collection $records): void {
-                            if ($records->contains(fn (Team $record): bool => $record->planningEntries()->exists())) {
+                            if ($records->contains(fn (Team $record): bool => $record->tasks()->exists())) {
                                 Notification::make()
                                     ->danger()
                                     ->title('Impossible de supprimer : élément utilisé.')

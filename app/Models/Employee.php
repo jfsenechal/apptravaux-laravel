@@ -48,11 +48,11 @@ final class Employee extends Model implements AuthenticatableContract
     }
 
     /**
-     * @return BelongsToMany<PlanningEntry, $this>
+     * @return BelongsToMany<Task, $this>
      */
-    public function planningEntries(): BelongsToMany
+    public function tasks(): BelongsToMany
     {
-        return $this->belongsToMany(PlanningEntry::class);
+        return $this->belongsToMany(Task::class);
     }
 
     public function hasPin(): bool

@@ -86,7 +86,7 @@ it('can create a directory user without a local password', function () {
             'username' => 'jdoe',
             'name' => 'John Doe',
             'email' => 'jdoe@example.com',
-            'roles' => [Role::Auteur->value, Role::Planning->value],
+            'roles' => [Role::Auteur->value, Role::Task->value],
             'notify_by_email' => false,
         ])
         ->call('create')
@@ -98,7 +98,7 @@ it('can create a directory user without a local password', function () {
     expect($user->password)->toBeNull()
         ->and($user->notify_by_email)->toBeFalse()
         ->and($user->hasRole(Role::Auteur))->toBeTrue()
-        ->and($user->hasRole(Role::Planning))->toBeTrue()
+        ->and($user->hasRole(Role::Task))->toBeTrue()
         ->and($user->isAdmin())->toBeFalse();
 });
 

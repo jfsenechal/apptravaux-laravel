@@ -10,31 +10,31 @@ final class EmployeePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->canUsePlanning();
+        return $user->canUseTasks();
     }
 
     public function view(User $user): bool
     {
-        return $user->canUsePlanning();
+        return $user->canUseTasks();
     }
 
     public function create(User $user): bool
     {
-        return $user->canUsePlanning();
+        return $user->canUseTasks();
     }
 
     public function update(User $user): bool
     {
-        return $user->canUsePlanning();
+        return $user->canUseTasks();
     }
 
     public function delete(User $user): bool
     {
-        return $user->canUsePlanning();
+        return $user->canUseTasks();
     }
 
     public function deleteAny(User $user): bool
     {
-        return $user->canUsePlanning();
+        return $user->canUseTasks();
     }
 }

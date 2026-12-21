@@ -80,7 +80,7 @@ final class AuthController extends Controller
 
         $this->ensureSecondFactorIsValid($user, $request->string('code')->toString());
 
-        abort_unless($user->canUsePlanning(), 403, "Votre compte n'a pas accès au planning.");
+        abort_unless($user->canUseTasks(), 403, "Votre compte n'a pas accès aux tâches.");
 
         return $this->issueToken($user, $request->string('device_name')->toString());
     }

@@ -135,7 +135,7 @@ it('returns to the page requested before login', function () {
 
 it('lands on the dashboard when the user may not list the interventions', function () {
     fakeDirectory(['jdoe' => 'ad-secret']);
-    User::factory()->planning()->create(['username' => 'jdoe']);
+    User::factory()->taskManager()->create(['username' => 'jdoe']);
 
     attemptLogin('jdoe', 'ad-secret')->assertRedirect(Filament::getUrl());
 });

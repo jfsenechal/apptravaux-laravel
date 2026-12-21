@@ -1,12 +1,12 @@
-# Planning API for the Android app
+# Task API for the Android app
 
-Reference for the mobile app that shows the planning to the workers, with **all** their tasks, eligible or not. Eligible tasks also have a **Retour** button to send feedback. Planners can also manage tasks with it.
+Reference for the mobile app that shows the workers **all** their tasks, eligible or not. Eligible tasks also have a **Retour** button to send feedback. Planners can also manage tasks with it.
 
 - [Quick start](#quick-start)
 - [Conventions](#conventions)
 - [Signing in](#signing-in)
 - [The task object](#the-task-object)
-- [Reading the planning](#reading-the-planning)
+- [Reading the tasks](#reading-the-tasks)
 - [Sending feedback](#sending-feedback)
 - [Managing tasks (planners)](#managing-tasks-planners)
 - [Errors](#errors)
@@ -22,13 +22,13 @@ Reference for the mobile app that shows the planning to the workers, with **all*
 | `POST /login/password` | planner | Sign in with username and password |
 | `GET /me` | both | Current account |
 | `POST /logout` | both | Revoke the token of this device |
-| `GET /planning-entries` | both | List tasks |
-| `GET /planning-entries/{id}` | both | One task |
-| `PUT /planning-entries/{id}/feedback` | both | Send the real date and duration |
-| `POST /planning-entries` | planner | Create a task |
-| `PUT /planning-entries/{id}` | planner | Replace a task |
-| `DELETE /planning-entries/{id}` | planner | Delete a task |
-| `GET /planning-options` | planner | Choices for the task form |
+| `GET /tasks` | both | List tasks |
+| `GET /tasks/{id}` | both | One task |
+| `PUT /tasks/{id}/feedback` | both | Send the real date and duration |
+| `POST /tasks` | planner | Create a task |
+| `PUT /tasks/{id}` | planner | Replace a task |
+| `DELETE /tasks/{id}` | planner | Delete a task |
+| `GET /task-options` | planner | Choices for the task form |
 
 All paths start with `/api/v1`. To try it with curl:
 
@@ -43,7 +43,7 @@ curl -X POST $BASE/login/worker \
   -H 'Accept: application/json' -H 'Content-Type: application/json' \
   -d '{"code":"depot-2027","employee_id":1,"device_name":"curl"}'
 
-curl "$BASE/planning-entries?from=2026-04-13&to=2026-04-19" \
+curl "$BASE/tasks?from=2026-04-13&to=2026-04-19" \
   -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -63,7 +63,7 @@ There are two kinds of account:
 | `type` | Signs in with | Sees | Can do |
 | --- | --- | --- | --- |
 | `worker` | Shared code, then their name | Only the tasks they are assigned to | Send feedback on eligible tasks |
-| `user` | Username and password | The whole planning | Create tasks; change, delete and report on their own tasks (all tasks for an administrator) |
+| `user` | Username and password | Every task | Create tasks; change, delete and report on their own tasks (all tasks for an administrator) |
 
 `id` is only unique within a type: worker 1 and user 1 are different people.
 
@@ -118,7 +118,7 @@ Response `200`:
     "type": "worker",
     "id": 1,
     "name": "Dupont Alain",
-    "can_manage_planning": false
+    "can_manage_tasks": false
   }
 }
 ```
@@ -144,7 +144,7 @@ Anyone who has the code can sign in as any worker. Change the code if it leaks o
 1. Send the username and password without `code`.
 2. If the response is `422` with `errors.code`, ask for the 6-digit code and send everything again.
 
-The response is the same as for a worker, with `"type": "user"`. Wrong credentials return `422` with `errors.username`. A user without access to the planning gets `403`.
+The response is the same as for a worker, with `"type": "user"`. Wrong credentials return `422` with `errors.username`. A user without access to the tasks gets `403`.
 
 ### Login limits
 
@@ -163,7 +163,7 @@ Over the limit, the response is `429`, even with the right code. Wait for the nu
 Returns the account, here wrapped in `data`:
 
 ```json
-{ "data": { "type": "worker", "id": 1, "name": "Dupont Alain", "can_manage_planning": false } }
+{ "data": { "type": "worker", "id": 1, "name": "Dupont Alain", "can_manage_tasks": false } }
 ```
 
 Call it when the app starts to check that the token still works.
@@ -220,9 +220,9 @@ Show the **Retour** button when `can.give_feedback` is true. It is always false 
 
 Use `can` to show or hide buttons instead of repeating the rules in the app. `can.give_feedback` stays true after feedback is sent, because it can be corrected, and is also true for future tasks. Use `has_feedback` and `date` to tell these cases apart.
 
-## Reading the planning
+## Reading the tasks
 
-### `GET /planning-entries`
+### `GET /tasks`
 
 With `from` and `to`, returns all the tasks of the period that the account can see, **eligible or not**. This is the request for the main screen. Do not send `awaiting_feedback` there: it hides the tasks that are not eligible.
 
@@ -249,13 +249,13 @@ Load the next page while `meta.current_page < meta.last_page`. A worker's week u
 
 "Today" is calculated in UTC on the server, so just after midnight in Belgium the new day's tasks are not yet in the `awaiting_feedback` list.
 
-### `GET /planning-entries/{id}`
+### `GET /tasks/{id}`
 
 Returns `{ "data": { task } }`. A worker gets `404` for a task they are not assigned to, exactly as if it did not exist.
 
 ## Sending feedback
 
-### `PUT /planning-entries/{id}/feedback`
+### `PUT /tasks/{id}/feedback`
 
 ```json
 { "date": "2026-04-15", "duration_minutes": 135, "feedback_comment": "Haie plus longue que prévu" }
@@ -285,9 +285,9 @@ Good to know for the form:
 
 ## Managing tasks (planners)
 
-Only show these features when `account.can_manage_planning` is true. Workers get `403`.
+Only show these features when `account.can_manage_tasks` is true. Workers get `403`.
 
-### `GET /planning-options`
+### `GET /task-options`
 
 ```json
 {
@@ -302,7 +302,7 @@ Only show these features when `account.can_manage_planning` is true. Workers get
 
 When a team is chosen, the form can preselect its `employee_ids` and set `is_eligible` to its `default_eligible`. The server does not do it. `locations` are suggestions: other text is accepted and is suggested next time.
 
-### `POST /planning-entries` and `PUT /planning-entries/{id}`
+### `POST /tasks` and `PUT /tasks/{id}`
 
 ```json
 {
@@ -346,7 +346,7 @@ Creating returns `201`, updating returns `200`:
 }
 ```
 
-### `DELETE /planning-entries/{id}`
+### `DELETE /tasks/{id}`
 
 Returns `204` without a body.
 
@@ -430,7 +430,7 @@ data class Account(
     val type: String,
     val id: Long,
     val name: String,
-    @SerialName("can_manage_planning") val canManagePlanning: Boolean,
+    @SerialName("can_manage_tasks") val canManageTasks: Boolean,
 )
 
 @Serializable
@@ -451,7 +451,7 @@ data class Permissions(
 )
 
 @Serializable
-data class PlanningEntry(
+data class Task(
     val id: Long,
     val date: String, // LocalDate.parse(date)
     val period: Period,
@@ -483,7 +483,7 @@ data class SaveEntry(
 )
 
 @Serializable
-data class PlanningOptions(
+data class TaskOptions(
     val periods: List<PeriodOption>,
     val teams: List<TeamOption>,
     val employees: List<NamedRef>,
@@ -521,7 +521,7 @@ data class ApiError(val message: String = "", val errors: Map<String, List<Strin
 ### Service
 
 ```kotlin
-interface PlanningApi {
+interface TaskApi {
     @POST("login/workers")
     suspend fun workers(@Body body: WorkerCode): Envelope<List<NamedRef>>
 
@@ -537,30 +537,30 @@ interface PlanningApi {
     @POST("logout")
     suspend fun logout(): Response<Unit>
 
-    @GET("planning-entries")
+    @GET("tasks")
     suspend fun entries(
         @Query("from") from: String? = null,
         @Query("to") to: String? = null,
         @Query("awaiting_feedback") awaitingFeedback: Int? = null, // 1, not true
         @Query("page") page: Int = 1,
-    ): Page<PlanningEntry>
+    ): Page<Task>
 
-    @GET("planning-entries/{id}")
-    suspend fun entry(@Path("id") id: Long): Envelope<PlanningEntry>
+    @GET("tasks/{id}")
+    suspend fun entry(@Path("id") id: Long): Envelope<Task>
 
-    @PUT("planning-entries/{id}/feedback")
-    suspend fun sendFeedback(@Path("id") id: Long, @Body body: Feedback): Envelope<PlanningEntry>
+    @PUT("tasks/{id}/feedback")
+    suspend fun sendFeedback(@Path("id") id: Long, @Body body: Feedback): Envelope<Task>
 
-    @GET("planning-options")
-    suspend fun options(): Envelope<PlanningOptions>
+    @GET("task-options")
+    suspend fun options(): Envelope<TaskOptions>
 
-    @POST("planning-entries")
-    suspend fun create(@Body body: SaveEntry): Envelope<PlanningEntry>
+    @POST("tasks")
+    suspend fun create(@Body body: SaveEntry): Envelope<Task>
 
-    @PUT("planning-entries/{id}")
-    suspend fun update(@Path("id") id: Long, @Body body: SaveEntry): Envelope<PlanningEntry>
+    @PUT("tasks/{id}")
+    suspend fun update(@Path("id") id: Long, @Body body: SaveEntry): Envelope<Task>
 
-    @DELETE("planning-entries/{id}")
+    @DELETE("tasks/{id}")
     suspend fun delete(@Path("id") id: Long): Response<Unit>
 }
 ```
@@ -588,7 +588,7 @@ val api = Retrofit.Builder()
     .client(client)
     .addConverterFactory(json.asConverterFactory("application/json; charset=utf-8".toMediaType()))
     .build()
-    .create(PlanningApi::class.java)
+    .create(TaskApi::class.java)
 ```
 
 Keep the token out of logs and out of Android backups, and never store the code or password.
@@ -638,8 +638,8 @@ Use HTTPS in production: the code is sent at sign-in and the token with every re
 | Start | `GET /me` if a token is stored, otherwise the login screen |
 | Login | Code field, `POST /login/workers`, with a link to the password login for planners |
 | Pick your name | List from `POST /login/workers` (a search field helps with many workers), then `POST /login/worker` |
-| My week (main screen) | `GET /planning-entries?from=<Monday>&to=<Sunday>`: all tasks, with a **Retour** button on those where `can.give_feedback` is true |
-| To report (optional shortcut) | `GET /planning-entries?awaiting_feedback=1`: only the tasks still waiting for feedback; `meta.total` gives the badge number |
-| Task | `GET /planning-entries/{id}`, with the same **Retour** button |
-| Feedback | `PUT /planning-entries/{id}/feedback`, then refresh the lists |
-| Task form (planners) | `GET /planning-options`, then `POST` or `PUT /planning-entries` |
+| My week (main screen) | `GET /tasks?from=<Monday>&to=<Sunday>`: all tasks, with a **Retour** button on those where `can.give_feedback` is true |
+| To report (optional shortcut) | `GET /tasks?awaiting_feedback=1`: only the tasks still waiting for feedback; `meta.total` gives the badge number |
+| Task | `GET /tasks/{id}`, with the same **Retour** button |
+| Feedback | `PUT /tasks/{id}/feedback`, then refresh the lists |
+| Task form (planners) | `GET /task-options`, then `POST` or `PUT /tasks` |

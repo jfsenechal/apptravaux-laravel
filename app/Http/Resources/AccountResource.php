@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\Employee;
-use App\Models\PlanningEntry;
+use App\Models\Task;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Gate;
 final class AccountResource extends JsonResource
 {
     /**
-     * @return array{type: string, id: int, name: string, can_manage_planning: bool}
+     * @return array{type: string, id: int, name: string, can_manage_tasks: bool}
      */
     public function toArray(Request $request): array
     {
@@ -29,7 +29,7 @@ final class AccountResource extends JsonResource
             'type' => $isWorker ? 'worker' : 'user',
             'id' => $this->resource->id,
             'name' => $isWorker ? $this->resource->full_name : $this->resource->name,
-            'can_manage_planning' => Gate::forUser($this->resource)->allows('create', PlanningEntry::class),
+            'can_manage_tasks' => Gate::forUser($this->resource)->allows('create', Task::class),
         ];
     }
 }

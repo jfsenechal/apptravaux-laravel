@@ -8,7 +8,7 @@ use App\Filament\Exports\InterventionExporter;
 use App\Filament\Resources\Interventions\Pages\ListInterventions;
 use App\Models\Employee;
 use App\Models\Intervention;
-use App\Models\PlanningEntry;
+use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Filament\Actions\ExportAction;
@@ -75,15 +75,15 @@ describe('intervention PDF', function () {
     });
 });
 
-describe('planning exports', function () {
+describe('task exports', function () {
     beforeEach(function () {
         $this->crew = Team::factory()->create(['name' => 'Equipe Leroy - Rob']);
         $this->e1 = Employee::factory()->create(['last_name' => 'Dupont', 'first_name' => 'Alain']);
         $this->e2 = Employee::factory()->create(['last_name' => 'Martin', 'first_name' => 'Bruno']);
-        $this->planner = User::factory()->planning()->create();
+        $this->planner = User::factory()->taskManager()->create();
 
-        $entry = function (?Team $team, string $date, array $employees, DayPeriod $period, ?int $durationMinutes, string $description): PlanningEntry {
-            $entry = PlanningEntry::factory()->create([
+        $entry = function (?Team $team, string $date, array $employees, DayPeriod $period, ?int $durationMinutes, string $description): Task {
+            $entry = Task::factory()->create([
                 'team_id' => $team?->id,
                 'date' => $date,
                 'period' => $period,
@@ -103,67 +103,67 @@ describe('planning exports', function () {
         $this->potholes = $entry(Team::factory()->create(), '2026-04-15', [$this->e2], DayPeriod::Morning, null, 'Rebouchage des nids');
     });
 
-    it('validates the planning PDF request', function (array $query, int $status) {
+    it('validates the task PDF request', function (array $query, int $status) {
         actingAs($this->planner);
 
-        $this->getJson(route('exports.planning.pdf', $query))->assertStatus($status);
+        $this->getJson(route('exports.tasks.pdf', $query))->assertStatus($status);
     })->with([
         'year mode is not available' => [['mode' => 'year', 'year' => 2026], 422],
         'unknown team' => [['team_id' => 999999, 'mode' => 'month', 'month' => '2026-04'], 422],
         'month format' => [['mode' => 'month', 'month' => '04/2026'], 422],
     ]);
 
-    it('forbids users without the planning role', function () {
+    it('forbids users without the task role', function () {
         actingAs(User::factory()->contributeur()->create());
 
-        $this->get(route('exports.planning.pdf', ['mode' => 'month', 'month' => '2026-04']))
+        $this->get(route('exports.tasks.pdf', ['mode' => 'month', 'month' => '2026-04']))
             ->assertForbidden();
     });
 
-    it('renders the monthly planning of every team', function () {
+    it('renders the monthly tasks of every team', function () {
         actingAs($this->planner);
 
-        $this->get(route('exports.planning.pdf', ['mode' => 'month', 'month' => '2026-04']))
+        $this->get(route('exports.tasks.pdf', ['mode' => 'month', 'month' => '2026-04']))
             ->assertOk();
 
-        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->viewName === 'pdf.planning'
-            && $pdf->downloadName === 'planning-complet-2026-04.pdf'
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->viewName === 'pdf.tasks'
+            && $pdf->downloadName === 'taches-complet-2026-04.pdf'
             && $pdf->viewData['entries']->modelKeys() === [$this->mowing->id, $this->potholes->id, $this->hedges->id]
             && str_contains(renderedPdf($pdf), 'Tonte du stade'));
     });
 
-    it('renders the daily planning', function () {
+    it('renders the daily tasks', function () {
         actingAs($this->planner);
 
-        $this->get(route('exports.planning.pdf', ['mode' => 'day', 'date' => '2026-04-20']))
+        $this->get(route('exports.tasks.pdf', ['mode' => 'day', 'date' => '2026-04-20']))
             ->assertOk();
 
         Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->viewData['entries']->modelKeys() === [$this->hedges->id]);
     });
 
-    it('limits the planning to a team', function () {
+    it('limits the tasks to a team', function () {
         actingAs($this->planner);
 
-        $this->get(route('exports.planning.pdf', ['team_id' => $this->crew->id, 'mode' => 'month', 'month' => '2026-04']))
+        $this->get(route('exports.tasks.pdf', ['team_id' => $this->crew->id, 'mode' => 'month', 'month' => '2026-04']))
             ->assertOk();
 
-        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->downloadName === 'planning-equipe-leroy-rob-2026-04.pdf'
+        Pdf::assertRespondedWithPdf(fn (PdfBuilder $pdf): bool => $pdf->downloadName === 'taches-equipe-leroy-rob-2026-04.pdf'
             && $pdf->viewData['entries']->modelKeys() === [$this->hedges->id]);
     });
 
     it('rejects the daily mode for the spreadsheet', function () {
         actingAs($this->planner);
 
-        $this->getJson(route('exports.planning.xlsx', ['mode' => 'day', 'date' => '2026-04-20']))
+        $this->getJson(route('exports.tasks.xlsx', ['mode' => 'day', 'date' => '2026-04-20']))
             ->assertUnprocessable();
     });
 
-    it('builds the monthly planning matrix', function () {
+    it('builds the monthly task matrix', function () {
         actingAs($this->planner);
 
-        $response = $this->get(route('exports.planning.xlsx', ['mode' => 'month', 'month' => '2026-04']))
+        $response = $this->get(route('exports.tasks.xlsx', ['mode' => 'month', 'month' => '2026-04']))
             ->assertOk()
-            ->assertDownload('planning-complet-2026-04.xlsx');
+            ->assertDownload('taches-complet-2026-04.xlsx');
 
         $baseResponse = $response->baseResponse;
         expect($baseResponse)->toBeInstanceOf(BinaryFileResponse::class);
@@ -191,7 +191,7 @@ describe('planning exports', function () {
         $e1Column = array_search('Dupont Alain', $header, true);
         $e2Column = array_search('Martin Bruno', $header, true);
 
-        expect($titleRow[0])->toBe('Planning complet — 04/2026')
+        expect($titleRow[0])->toBe('Tâches complet — 04/2026')
             ->and($e1Column)->toBe(6)
             ->and($e2Column)->toBe(7)
             ->and($dataRows)->toHaveCount(3)

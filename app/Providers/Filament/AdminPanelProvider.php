@@ -50,7 +50,7 @@ final class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->navigationGroups([
                 NavigationGroup::make('Interventions'),
-                NavigationGroup::make('Planning'),
+                NavigationGroup::make('Tâches'),
                 NavigationGroup::make('Paramètres')->collapsed(),
                 NavigationGroup::make('Administration')->collapsed(),
             ])

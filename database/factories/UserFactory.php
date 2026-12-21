@@ -68,9 +68,9 @@ final class UserFactory extends Factory
         return $this->withRoles(Role::Lecteur);
     }
 
-    public function planning(): static
+    public function taskManager(): static
     {
-        return $this->withRoles(Role::Planning);
+        return $this->withRoles(Role::Task);
     }
 
     /**

@@ -13,7 +13,7 @@ use RuntimeException;
 
 #[Signature('app:import-legacy
     {--files= : Dossier des documents de l\'ancienne application (public/files/interventions)}
-    {--purge : Supprime d\'abord interventions, suivis, documents, employés, absences et planning}
+    {--purge : Supprime d\'abord interventions, suivis, documents, employés, absences et tâches}
     {--force : Ne demande pas de confirmation avant --purge}')]
 #[Description('Importe les données de l\'ancienne application (connexion « legacy »)')]
 final class ImportLegacyCommand extends Command
@@ -24,7 +24,7 @@ final class ImportLegacyCommand extends Command
         $filesPath = is_string($filesOption) && $filesOption !== '' ? $filesOption : null;
 
         if ($this->option('purge')) {
-            if (! $this->option('force') && ! $this->confirm('Supprimer les interventions, documents, employés et le planning existants ?')) {
+            if (! $this->option('force') && ! $this->confirm('Supprimer les interventions, documents, employés et les tâches existants ?')) {
                 $this->components->warn('Import annulé.');
 
                 return self::FAILURE;

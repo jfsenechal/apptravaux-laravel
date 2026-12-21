@@ -21,7 +21,7 @@ use stdClass;
  *
  * Reads only from the `legacy` connection and writes with the query builder, so no model
  * events, notifications or form validation run. Legacy ids are kept for interventions,
- * follow-ups, documents, employees, absences and planning entries; users are matched by
+ * follow-ups, documents, employees, absences and tasks; users are matched by
  * username and lookup rows by name.
  */
 final class LegacyImportService
@@ -43,7 +43,7 @@ final class LegacyImportService
         'ROLE_TRAVAUX_AUTEUR' => Role::Auteur,
         'ROLE_TRAVAUX_CONTRIBUTEUR' => Role::Contributeur,
         'ROLE_TRAVAUX_LECTEUR' => Role::Lecteur,
-        'ROLE_TRAVAUX_PLANNING' => Role::Planning,
+        'ROLE_TRAVAUX_PLANNING' => Role::Task,
     ];
 
     /**
@@ -52,9 +52,9 @@ final class LegacyImportService
      * @var list<string>
      */
     private const array IMPORTED_TABLES = [
-        'intervention_planning_entry',
-        'employee_planning_entry',
-        'planning_entries',
+        'intervention_task',
+        'employee_task',
+        'tasks',
         'documents',
         'follow_ups',
         'interventions',
@@ -101,7 +101,7 @@ final class LegacyImportService
         $this->warnings = [];
 
         if ($this->hasImportedData()) {
-            throw new RuntimeException('Des interventions, employés ou tâches de planning existent déjà : relancez avec --purge pour les remplacer.');
+            throw new RuntimeException('Des interventions, employés ou tâches existent déjà : relancez avec --purge pour les remplacer.');
         }
 
         if ($filesPath !== null && ! is_dir($filesPath)) {
@@ -117,14 +117,14 @@ final class LegacyImportService
             $domains = $this->lookup('domaine', 'domains');
             $services = $this->lookup('service', 'services');
             $buildings = $this->lookup('batiment', 'buildings', fn (stdClass $row): array => ['color' => $this->color($row->color ?? null)]);
-            $planningCategories = $this->lookup('category_planning', 'planning_categories', nameColumn: 'name');
+            $taskCategories = $this->lookup('category_planning', 'task_categories', nameColumn: 'name');
             $this->lookup('village', 'villages', nameColumn: 'nom');
 
             $this->importInterventions($statuses, $priorities, $categories, $domains, $buildings, $services);
             $this->importFollowUps();
             $this->importDocuments($filesPath);
             $this->importEmployees();
-            $this->importPlanning($planningCategories);
+            $this->importTasks($taskCategories);
         });
 
         return ['counts' => $this->counts, 'warnings' => $this->warnings];
@@ -134,7 +134,7 @@ final class LegacyImportService
     {
         return DB::table('interventions')->exists()
             || DB::table('employees')->exists()
-            || DB::table('planning_entries')->exists();
+            || DB::table('tasks')->exists();
     }
 
     /**
@@ -474,9 +474,9 @@ final class LegacyImportService
     }
 
     /**
-     * @param  array<int, int>  $planningCategories  legacy category_planning id => planning category id
+     * @param  array<int, int>  $taskCategories  legacy category_planning id => task category id
      */
-    private function importPlanning(array $planningCategories): void
+    private function importTasks(array $taskCategories): void
     {
         $timeRanges = $this->legacy()->table('horaire')->pluck('nom', 'id')
             ->map(fn (string $label): ?array => self::parseTimeRange($label));
@@ -489,7 +489,7 @@ final class LegacyImportService
          */
         $extraDays = [];
 
-        $this->legacy()->table('intervention_planning')->orderBy('id')->chunk(self::CHUNK, function (Collection $rows) use ($planningCategories, $timeRanges, &$extraDays): void {
+        $this->legacy()->table('intervention_planning')->orderBy('id')->chunk(self::CHUNK, function (Collection $rows) use ($taskCategories, $timeRanges, &$extraDays): void {
             $employees = $this->legacy()->table('intervention_planning_employe')
                 ->whereIn('intervention_planning_id', $rows->pluck('id'))
                 ->get()
@@ -499,9 +499,9 @@ final class LegacyImportService
             $pivots = [];
 
             foreach ($rows as $row) {
-                $entryDates = $this->planningDates($row->dates);
+                $entryDates = $this->taskDates($row->dates);
                 if ($entryDates === []) {
-                    $this->count('Tâches de planning ignorées (sans date)');
+                    $this->count('Tâches ignorées (sans date)');
 
                     continue;
                 }
@@ -509,13 +509,13 @@ final class LegacyImportService
                 $location = mb_trim((string) $row->lieu);
                 $timeRange = $row->horaire_id === null ? null : $timeRanges->get($row->horaire_id);
                 if ($timeRange === null) {
-                    $this->count('Tâches de planning à l\'horaire par défaut');
+                    $this->count('Tâches à l\'horaire par défaut');
                 }
 
                 $entry = [
                     'id' => $row->id,
                     'team_id' => null,
-                    'planning_category_id' => $planningCategories[$row->category_id],
+                    'task_category_id' => $taskCategories[$row->category_id],
                     'user_id' => $this->userId($row->user_add),
                     'location' => $location !== '' ? Str::limit($location, 252) : null,
                     'description' => $row->description,
@@ -529,7 +529,7 @@ final class LegacyImportService
 
                 $employeeIds = $employees->get($row->id, collect())->map(fn (object $assignment): int => (int) $assignment->employe_id)->all();
                 foreach ($employeeIds as $employeeId) {
-                    $pivots[] = ['planning_entry_id' => $row->id, 'employee_id' => $employeeId];
+                    $pivots[] = ['task_id' => $row->id, 'employee_id' => $employeeId];
                 }
 
                 foreach (array_slice($entryDates, 1) as $date) {
@@ -537,29 +537,29 @@ final class LegacyImportService
                 }
             }
 
-            DB::table('planning_entries')->insert($entries);
+            DB::table('tasks')->insert($entries);
             foreach (array_chunk($pivots, 1000) as $chunk) {
-                DB::table('employee_planning_entry')->insert($chunk);
+                DB::table('employee_task')->insert($chunk);
             }
 
-            $this->count('Tâches de planning', count($entries));
+            $this->count('Tâches', count($entries));
         });
 
         foreach ($extraDays as $extraDay) {
-            $entryId = DB::table('planning_entries')->insertGetId($extraDay['entry']);
-            DB::table('employee_planning_entry')->insert(array_map(
-                fn (int $employeeId): array => ['planning_entry_id' => $entryId, 'employee_id' => $employeeId],
+            $entryId = DB::table('tasks')->insertGetId($extraDay['entry']);
+            DB::table('employee_task')->insert(array_map(
+                fn (int $employeeId): array => ['task_id' => $entryId, 'employee_id' => $employeeId],
                 $extraDay['employee_ids'],
             ));
         }
 
-        $this->count('Tâches de planning (jours supplémentaires d\'une tâche à plusieurs dates)', count($extraDays));
+        $this->count('Tâches (jours supplémentaires d\'une tâche à plusieurs dates)', count($extraDays));
     }
 
     /**
      * @return list<string>
      */
-    private function planningDates(?string $json): array
+    private function taskDates(?string $json): array
     {
         $decoded = json_decode((string) $json, true);
         if (! is_array($decoded)) {

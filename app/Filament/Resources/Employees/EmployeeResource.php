@@ -26,7 +26,7 @@ final class EmployeeResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Planning';
+    protected static string|UnitEnum|null $navigationGroup = 'Tâches';
 
     protected static ?int $navigationSort = 2;
 

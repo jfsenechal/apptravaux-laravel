@@ -14,7 +14,7 @@ enum Role: string implements HasColor, HasLabel
     case Auteur = 'auteur';
     case Contributeur = 'contributeur';
     case Lecteur = 'lecteur';
-    case Planning = 'planning';
+    case Task = 'task';
 
     /**
      * Roles allowed to create interventions (legacy ROLE_TRAVAUX_ADD).
@@ -44,7 +44,7 @@ enum Role: string implements HasColor, HasLabel
             self::Auteur => 'Auteur (chef)',
             self::Contributeur => 'Contributeur',
             self::Lecteur => 'Lecteur (lecture seule)',
-            self::Planning => 'Planning',
+            self::Task => 'Tâches',
         };
     }
 
@@ -56,7 +56,7 @@ enum Role: string implements HasColor, HasLabel
             self::Auteur => 'info',
             self::Contributeur => 'primary',
             self::Lecteur => 'gray',
-            self::Planning => 'success',
+            self::Task => 'success',
         };
     }
 }

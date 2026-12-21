@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Place typed in the planning that is neither a village, a building nor a street.
+ * Place typed in a task that is neither a village, a building nor a street.
  */
 final class Place extends Model
 {

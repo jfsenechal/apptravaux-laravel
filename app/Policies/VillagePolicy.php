@@ -10,12 +10,12 @@ final class VillagePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->canUsePlanning();
+        return $user->canUseTasks();
     }
 
     public function view(User $user): bool
     {
-        return $user->canUsePlanning();
+        return $user->canUseTasks();
     }
 
     public function create(User $user): bool

@@ -6,9 +6,10 @@ use App\Http\Controllers\DocumentDownloadController;
 use App\Http\Controllers\Exports\InterventionPdfController;
 use App\Http\Controllers\Exports\PlanningPdfController;
 use App\Http\Controllers\Exports\PlanningXlsxController;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome');
+Route::get('/', fn (): RedirectResponse => redirect()->route('filament.admin.auth.login'))->name('home');
 
 Route::middleware('auth')->group(function (): void {
     Route::get('/exports/interventions/pdf', InterventionPdfController::class)->name('exports.interventions.pdf');

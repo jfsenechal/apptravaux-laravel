@@ -359,7 +359,7 @@ The category of a task and its linked interventions can only be changed in the a
 
 ## Interventions (users)
 
-Only for users signed in with `POST /login/password` who have an intervention role (administrator, rédacteur, auteur, contributeur or lecteur). Show these screens when `account.can_view_interventions` is true. Workers and users without such a role get `403`. The API is read-only: changes are made in the admin panel.
+Only for users signed in with `POST /login/password` who have an intervention role (administrator, rédacteur, auteur, contributeur or lecteur). Show these screens when `account.can_view_interventions` is true. Workers and users without such a role get `403`. Lecteurs can only read. The other roles can also create, update and delete, as in the panel. Validation decisions (accept, refuse, request information, postpone) and archiving stay in the admin panel.
 
 Each user sees the same interventions as in the panel: everything for an administrator; the validated ones, plus their own and those awaiting an auteur, for the other roles.
 
@@ -382,16 +382,22 @@ Each user sees the same interventions as in the panel: everything for an adminis
   "service": null,
   "creator": { "id": 4, "name": "Marie Dupuis" },
   "introduced_on": "2026-03-10",
+  "reminder_on": null,
   "execution_on": null,
+  "submitted_on": null,
   "solved_on": null,
+  "labour_cost": null,
+  "material_cost": "45.00",
   "is_transmitted": false,
   "is_assigned_to_private": false,
   "needs_visit": false,
-  "is_archived": false
+  "is_archived": false,
+  "can_update": true,
+  "can_delete": true
 }
 ```
 
-`domain`, `building`, `service` and the dates other than `introduced_on` can be null.
+`domain`, `building`, `service`, the costs and the dates other than `introduced_on` can be null. The costs are strings with two decimals. Show the edit and delete buttons only when `can_update` and `can_delete` are true.
 
 ### `GET /interventions`
 
@@ -431,7 +437,60 @@ Returns `{ "data": { intervention } }`, or `403` if the user cannot see it.
 
 ### `GET /intervention-options`
 
-The choices for the filters: `statuses`, `priorities` (with `level`), `workflow_states` (`value` and `label`), `domains`, `categories`, `buildings` and `creators`, each with `id` and `name`.
+The choices for the filters and the form: `statuses` (with `is_initial`), `priorities` (with `level`), `workflow_states` (`value` and `label`), `domains`, `categories`, `buildings`, `services` and `creators`, each with `id` and `name`.
+
+`defaults` gives the values the panel preselects in a new intervention: `category_id` ("Intervention"), `priority_id` ("Normal") and `status_id` (the initial status). Any of them can be null.
+
+### `POST /interventions` and `PUT /interventions/{id}`
+
+```json
+{
+  "title": "Fuite au toit de la salle",
+  "description": "De l'eau coule dans la salle de réunion.",
+  "category_id": 1,
+  "priority_id": 2,
+  "status_id": 1,
+  "domain_id": null,
+  "building_id": 5,
+  "service_id": null,
+  "introduced_on": "2026-03-10",
+  "reminder_on": null,
+  "assignment": "Équipe toiture",
+  "execution_on": null,
+  "submitted_on": null,
+  "is_transmitted": false,
+  "is_assigned_to_private": false,
+  "needs_visit": true,
+  "solution": null,
+  "solved_on": null,
+  "labour_cost": null,
+  "material_cost": 45
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `title` | Required, 5 to 255 characters |
+| `description` | Required |
+| `category_id`, `priority_id` | Required |
+| `status_id` | Required. Administrators and rédacteurs can pick any status. The other roles can only pick an initial status (`is_initial`), or keep the current one on update |
+| `domain_id`, `building_id`, `service_id` | Optional |
+| `introduced_on` | Required date, `YYYY-MM-DD` |
+| `reminder_on`, `execution_on`, `submitted_on`, `solved_on` | Optional dates, `YYYY-MM-DD` |
+| `assignment`, `solution` | Optional text |
+| `is_transmitted`, `is_assigned_to_private`, `needs_visit` | Optional booleans, false when left out |
+| `labour_cost`, `material_cost` | Optional, 0 to 9999999.99, at most 2 decimals |
+
+Creating returns `201`, updating returns `200`, both with `{ "data": { intervention } }`.
+
+- The creator is the signed-in user. The validation step depends on the creator's role, as in the panel: an administrator's intervention is validated at once; a rédacteur's or an auteur's waits for an administrator; a contributeur's waits for an auteur. The same people get an email.
+- `workflow_state` and `is_archived` cannot be sent: they change only through the panel's validation and archive actions.
+- `PUT` replaces the intervention. Send every field: leaving one out **clears** it. `PATCH` behaves the same way.
+- Administrators and rédacteurs can change every intervention they can see. Auteurs and contributeurs can change only their own. Otherwise the response is `403`.
+
+### `DELETE /interventions/{id}`
+
+Returns `204` without a body. The documents of the intervention are deleted with it. Same rights as for updating.
 
 ## Errors
 

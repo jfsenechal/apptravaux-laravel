@@ -27,6 +27,6 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::put('/tasks/{task}/feedback', [TaskFeedbackController::class, 'update'])->name('tasks.feedback.update');
 
         Route::get('/intervention-options', InterventionOptionsController::class)->name('intervention-options');
-        Route::apiResource('interventions', InterventionController::class)->only(['index', 'show']);
+        Route::apiResource('interventions', InterventionController::class);
     });
 });

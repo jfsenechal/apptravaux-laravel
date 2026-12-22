@@ -6,20 +6,26 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ListInterventionsRequest;
+use App\Http\Requests\Api\SaveInterventionRequest;
 use App\Http\Resources\InterventionResource;
 use App\Models\Intervention;
 use App\Models\Priority;
 use App\Models\User;
+use App\Services\InterventionWorkflowService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Read-only access to the interventions, for the users signed in with their password.
+ * The interventions, for the users signed in with their password. Creating follows the same
+ * validation workflow as the panel; accepting, refusing and archiving stay in the panel.
  */
 final class InterventionController extends Controller
 {
     private const array RELATIONS = ['priority', 'status', 'domain', 'category', 'building', 'service', 'creator'];
+
+    public function __construct(private readonly InterventionWorkflowService $workflow) {}
 
     public function index(ListInterventionsRequest $request): AnonymousResourceCollection
     {
@@ -43,8 +49,40 @@ final class InterventionController extends Controller
         return new InterventionResource($intervention->load(self::RELATIONS));
     }
 
+    public function store(SaveInterventionRequest $request): InterventionResource
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $intervention = Intervention::query()->create([
+            ...$request->interventionAttributes(),
+            'user_id' => $user->id,
+            'workflow_state' => $this->workflow->initialStateFor($user),
+        ]);
+
+        $this->workflow->afterCreated($intervention, $user);
+
+        return new InterventionResource($intervention->load(self::RELATIONS));
+    }
+
+    public function update(SaveInterventionRequest $request, Intervention $intervention): InterventionResource
+    {
+        $intervention->update($request->interventionAttributes());
+
+        return new InterventionResource($intervention->load(self::RELATIONS));
+    }
+
+    public function destroy(Intervention $intervention): Response
+    {
+        Gate::authorize('delete', $intervention);
+
+        $intervention->delete();
+
+        return response()->noContent();
+    }
+
     /**
-     * Same filters as the table of the panel, without its default values: the client sends what it wants.
+     * Same filters as the table of the panel. Its default values are filled in by the request when no filter is sent.
      *
      * @param  Builder<Intervention>  $query
      */

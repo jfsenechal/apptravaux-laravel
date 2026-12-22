@@ -28,21 +28,21 @@ final class InterventionPolicy
             ->exists();
     }
 
-    public function create(User $user): bool
+    public function create(User|Employee $user): bool
     {
-        return $user->canCreateInterventions();
+        return $user instanceof User && $user->canCreateInterventions();
     }
 
-    public function update(User $user, Intervention $intervention): bool
+    public function update(User|Employee $user, Intervention $intervention): bool
     {
-        if (! $user->canCreateInterventions() || ! $this->view($user, $intervention)) {
+        if (! $user instanceof User || ! $user->canCreateInterventions() || ! $this->view($user, $intervention)) {
             return false;
         }
 
         return $user->hasAnyRole(Role::Admin, Role::Redacteur) || $intervention->isCreatedBy($user);
     }
 
-    public function delete(User $user, Intervention $intervention): bool
+    public function delete(User|Employee $user, Intervention $intervention): bool
     {
         return $this->update($user, $intervention);
     }

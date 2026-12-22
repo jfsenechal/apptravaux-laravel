@@ -11,13 +11,14 @@ use App\Models\Category;
 use App\Models\Domain;
 use App\Models\Intervention;
 use App\Models\Priority;
+use App\Models\Service;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Choices offered by the filters of the interventions list.
+ * Choices offered by the filters of the interventions list and by the intervention form.
  */
 final class InterventionOptionsController extends Controller
 {
@@ -26,7 +27,7 @@ final class InterventionOptionsController extends Controller
         Gate::authorize('viewAny', Intervention::class);
 
         return response()->json(['data' => [
-            'statuses' => Status::query()->orderBy('position')->orderBy('name')->get(['id', 'name']),
+            'statuses' => Status::query()->orderBy('position')->orderBy('name')->get(['id', 'name', 'is_initial']),
             'priorities' => Priority::query()->orderByDesc('level')->get(['id', 'name', 'level']),
             'workflow_states' => array_map(fn (WorkflowState $state): array => [
                 'value' => $state->value,
@@ -35,7 +36,13 @@ final class InterventionOptionsController extends Controller
             'domains' => Domain::query()->orderBy('name')->get(['id', 'name']),
             'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
             'buildings' => Building::query()->orderBy('name')->get(['id', 'name']),
+            'services' => Service::query()->orderBy('name')->get(['id', 'name']),
             'creators' => User::query()->orderBy('name')->get(['id', 'name']),
+            'defaults' => [
+                'category_id' => Category::query()->where('name', Category::DEFAULT_NAME)->value('id'),
+                'priority_id' => Priority::query()->where('name', 'Normal')->value('id'),
+                'status_id' => Status::query()->where('is_initial', true)->value('id'),
+            ],
         ]]);
     }
 }

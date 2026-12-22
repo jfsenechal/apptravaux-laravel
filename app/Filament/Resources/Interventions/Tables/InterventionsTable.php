@@ -45,7 +45,7 @@ final class InterventionsTable
         return $table
             ->defaultPaginationPageOption(50)
             ->defaultSort(fn (Builder $query): Builder => $query
-                ->orderByDesc(
+                ->orderBy(
                     Priority::query()->select('level')->whereColumn('priorities.id', 'interventions.priority_id')
                 )
                 ->orderBy('introduced_on'))

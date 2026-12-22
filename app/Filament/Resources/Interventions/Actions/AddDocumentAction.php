@@ -14,7 +14,6 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 
 /**
@@ -56,17 +55,8 @@ final class AddDocumentAction
             ->disk('local')
             ->directory(fn (): string => 'interventions/'.$intervention()->getKey())
             ->visibility('private')
-            ->maxSize(7168)
-            ->acceptedFileTypes([
-                'application/pdf',
-                'image/jpeg',
-                'image/png',
-                'image/webp',
-                'application/msword',
-                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                'application/vnd.ms-excel',
-                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            ])
+            ->maxSize(Document::MAX_KILOBYTES)
+            ->acceptedFileTypes(Document::ACCEPTED_TYPES)
             ->storeFileNamesIn('original_name');
     }
 
@@ -76,14 +66,7 @@ final class AddDocumentAction
      */
     public static function attributes(array $data, User $uploader): array
     {
-        $disk = Storage::disk('local');
-
-        return [
-            ...$data,
-            'user_id' => $uploader->id,
-            'mime_type' => $disk->mimeType($data['file_path']) ?: 'application/octet-stream',
-            'size' => $disk->size($data['file_path']),
-        ];
+        return Document::attributesForStoredFile($data['file_path'], $data['original_name'], $uploader);
     }
 
     private static function currentUser(): User

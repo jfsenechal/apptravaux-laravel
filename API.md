@@ -10,6 +10,7 @@ Reference for the mobile app that shows the workers **all** their tasks, eligibl
 - [Sending feedback](#sending-feedback)
 - [Managing tasks (planners)](#managing-tasks-planners)
 - [Interventions (users)](#interventions-users)
+- [Follow-ups and documents](#follow-ups-and-documents)
 - [Errors](#errors)
 - [Android setup](#android-setup)
 - [Suggested screens](#suggested-screens)
@@ -499,6 +500,91 @@ Creating returns `201`, updating returns `200`, both with `{ "data": { intervent
 ### `DELETE /interventions/{id}`
 
 Returns `204` without a body. The documents of the intervention are deleted with it. Same rights as for updating.
+
+## Follow-ups and documents
+
+The "Suivis" and "Pièces jointes" tabs of an intervention. The same users as in the panel:
+
+- **Reading:** anyone who can see the intervention. Otherwise `403`, also for workers.
+- **Adding:** a user with `account.can_create_interventions`, on any intervention they can see. Lecteurs get `403`.
+- **Changing and deleting:** follow the `can_update` and `can_delete` of each item.
+
+An id that belongs to another intervention returns `404`.
+
+### The follow-up object
+
+```json
+{
+  "id": 7,
+  "content": "Matériel commandé",
+  "author": { "id": 4, "name": "Marie Dupuis" },
+  "created_at": "2026-03-10T10:30:00+01:00",
+  "updated_at": "2026-03-10T10:30:00+01:00",
+  "can_update": true,
+  "can_delete": true
+}
+```
+
+Administrators can change and delete every follow-up; the other users only their own.
+
+### `GET /interventions/{id}/follow-ups`
+
+Returns `{ "data": [ follow-up ] }`, newest first, without pagination.
+
+### `POST /interventions/{id}/follow-ups` and `PUT /interventions/{id}/follow-ups/{followUpId}`
+
+```json
+{ "content": "Matériel commandé" }
+```
+
+`content` is required, up to 10000 characters. Creating returns `201`, updating `200`, both with `{ "data": { follow-up } }`. As in the panel, adding a follow-up sends an email to the administrators and rédacteurs.
+
+### `DELETE /interventions/{id}/follow-ups/{followUpId}`
+
+Returns `204` without a body.
+
+### The document object
+
+```json
+{
+  "id": 3,
+  "original_name": "fuite.jpg",
+  "mime_type": "image/jpeg",
+  "size": 482113,
+  "is_image": true,
+  "is_pdf": false,
+  "file_url": "https://example.org/api/v1/interventions/12/documents/3/file",
+  "uploader": { "id": 4, "name": "Marie Dupuis" },
+  "created_at": "2026-03-10T10:30:00+01:00",
+  "can_delete": true
+}
+```
+
+`size` is in bytes. Administrators can delete every document; the other users their own, and those of the interventions they can change.
+
+### `GET /interventions/{id}/documents`
+
+Returns `{ "data": [ document ] }`, newest first, without pagination.
+
+### `GET /interventions/{id}/documents/{documentId}/file`
+
+The file itself, at `file_url`. Send the `Authorization` header as for every other call, also when loading an image into an image view. Images (`is_image`) and PDFs (`is_pdf`) come with `Content-Disposition: inline` so the app can show them; the other files (Word, Excel) come as a download.
+
+### `POST /interventions/{id}/documents`
+
+Send the file as `multipart/form-data` in a field named `file`:
+
+```bash
+curl -X POST "$BASE/interventions/12/documents" \
+  -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN" \
+  -F 'file=@fuite.jpg'
+```
+
+Accepted: PDF, JPEG, PNG, WebP, Word (`.doc`, `.docx`) and Excel (`.xls`, `.xlsx`), up to 7 MB. The type is read from the content of the file, not from its name. Another type or a larger file returns `422` with a message in `errors.file`. Returns `201` with `{ "data": { document } }`.
+
+### `DELETE /interventions/{id}/documents/{documentId}`
+
+Returns `204` without a body. The file is deleted from the server.
 
 ## Errors
 

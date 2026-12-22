@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Models\Document;
+use App\Models\Employee;
 use App\Models\Intervention;
 use App\Models\User;
 
@@ -15,14 +16,15 @@ final class DocumentPolicy
         return true;
     }
 
-    public function view(User $user, Document $document): bool
+    public function view(User|Employee $user, Document $document): bool
     {
-        return $user->can('view', $document->intervention);
+        return $user instanceof User && $user->can('view', $document->intervention);
     }
 
-    public function create(User $user, ?Intervention $intervention = null): bool
+    public function create(User|Employee $user, ?Intervention $intervention = null): bool
     {
-        return $intervention instanceof Intervention
+        return $user instanceof User
+            && $intervention instanceof Intervention
             && $user->canCreateInterventions()
             && $user->can('view', $intervention);
     }
@@ -32,8 +34,12 @@ final class DocumentPolicy
         return false;
     }
 
-    public function delete(User $user, Document $document): bool
+    public function delete(User|Employee $user, Document $document): bool
     {
+        if (! $user instanceof User) {
+            return false;
+        }
+
         return $user->isAdmin()
             || $document->user_id === $user->id
             || $user->can('update', $document->intervention);

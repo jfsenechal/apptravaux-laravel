@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\V1\ApiIndexController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\InterventionController;
+use App\Http\Controllers\Api\V1\InterventionDocumentController;
+use App\Http\Controllers\Api\V1\InterventionFollowUpController;
 use App\Http\Controllers\Api\V1\InterventionOptionsController;
 use App\Http\Controllers\Api\V1\TaskController;
 use App\Http\Controllers\Api\V1\TaskFeedbackController;
@@ -28,5 +30,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         Route::get('/intervention-options', InterventionOptionsController::class)->name('intervention-options');
         Route::apiResource('interventions', InterventionController::class);
+        Route::apiResource('interventions.follow-ups', InterventionFollowUpController::class)
+            ->parameters(['follow-ups' => 'followUp'])
+            ->except(['show'])
+            ->scoped();
+        Route::apiResource('interventions.documents', InterventionDocumentController::class)
+            ->only(['index', 'store', 'destroy'])
+            ->scoped();
+        Route::get('/interventions/{intervention}/documents/{document}/file', [InterventionDocumentController::class, 'file'])
+            ->scopeBindings()
+            ->name('interventions.documents.file');
     });
 });

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Interventions\Schemas;
 
+use App\Filament\Resources\Tasks\TaskResource;
 use App\Models\Intervention;
+use App\Models\Task;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
@@ -122,6 +124,18 @@ final class InterventionInfolist
                             ->label('Coût matériel')
                             ->money('EUR')
                             ->placeholder('—'),
+                    ]),
+                Section::make('Tâches')
+                    ->key('tasks')
+                    ->columnSpanFull()
+                    ->visible(fn (Intervention $record): bool => (auth()->user()?->can('viewAny', Task::class) ?? false) && $record->tasks->isNotEmpty())
+                    ->schema([
+                        TextEntry::make('tasks')
+                            ->hiddenLabel()
+                            ->state(fn (Intervention $record): Collection => $record->tasks->sortByDesc('date')->values())
+                            ->formatStateUsing(fn (Task $state): string => $state->label())
+                            ->url(fn (Task $state): string => TaskResource::getUrl('view', ['record' => $state]))
+                            ->listWithLineBreaks(),
                     ]),
                 Section::make('Documents')
                     ->key('documents')

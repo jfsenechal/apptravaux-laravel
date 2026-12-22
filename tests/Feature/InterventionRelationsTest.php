@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Enums\DayPeriod;
 use App\Enums\WorkflowState;
 use App\Filament\Resources\Interventions\Pages\ViewIntervention;
 use App\Filament\Resources\Interventions\RelationManagers\DocumentsRelationManager;
 use App\Filament\Resources\Interventions\RelationManagers\FollowUpsRelationManager;
+use App\Filament\Resources\Tasks\TaskResource;
 use App\Models\Document;
 use App\Models\FollowUp;
 use App\Models\Intervention;
+use App\Models\Task;
 use App\Models\User;
 use App\Notifications\Interventions\FollowUpAdded;
 use Filament\Actions\CreateAction;
@@ -217,6 +220,26 @@ it('hides the documents section when there is none', function () {
     livewire(ViewIntervention::class, ['record' => $this->intervention->getRouteKey()])
         ->assertDontSee('fuite.jpg')
         ->assertSchemaComponentHidden('documents');
+});
+
+it('links to the tasks of an intervention on its page', function () {
+    $task = Task::factory()->create(['description' => 'Suite plantation', 'date' => '2026-12-21', 'period' => DayPeriod::FullDay]);
+    $task->interventions()->attach($this->intervention);
+    actingAs($this->admin);
+
+    livewire(ViewIntervention::class, ['record' => $this->intervention->getRouteKey()])
+        ->assertSchemaComponentVisible('tasks')
+        ->assertSee('21/12/2026 (Toute la journée) — Suite plantation')
+        ->assertSeeHtml(e(TaskResource::getUrl('view', ['record' => $task])));
+});
+
+it('hides the tasks section from users without access to the tasks', function () {
+    Task::factory()->create(['description' => 'Suite plantation'])->interventions()->attach($this->intervention);
+    actingAs($this->redacteur);
+
+    livewire(ViewIntervention::class, ['record' => $this->intervention->getRouteKey()])
+        ->assertSchemaComponentHidden('tasks')
+        ->assertDontSee('Suite plantation');
 });
 
 it('adds a follow-up from the header of the page and reloads the tabs', function () {

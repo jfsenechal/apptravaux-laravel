@@ -79,6 +79,11 @@ final class Task extends Model
         return $this->belongsTo(Employee::class, 'feedback_employee_id');
     }
 
+    public function label(): string
+    {
+        return sprintf('%s (%s) — %s', $this->date->format('d/m/Y'), $this->period->getLabel(), $this->description);
+    }
+
     public function hasFeedback(): bool
     {
         return $this->duration_minutes !== null;

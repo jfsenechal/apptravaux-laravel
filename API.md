@@ -123,7 +123,8 @@ Response `200`:
     "id": 1,
     "name": "Dupont Alain",
     "can_manage_tasks": false,
-    "can_view_interventions": false
+    "can_view_interventions": false,
+    "can_create_interventions": false
   }
 }
 ```
@@ -168,7 +169,7 @@ Over the limit, the response is `429`, even with the right code. Wait for the nu
 Returns the account, here wrapped in `data`:
 
 ```json
-{ "data": { "type": "worker", "id": 1, "name": "Dupont Alain", "can_manage_tasks": false, "can_view_interventions": false } }
+{ "data": { "type": "worker", "id": 1, "name": "Dupont Alain", "can_manage_tasks": false, "can_view_interventions": false, "can_create_interventions": false } }
 ```
 
 Call it when the app starts to check that the token still works.
@@ -359,7 +360,7 @@ The category of a task and its linked interventions can only be changed in the a
 
 ## Interventions (users)
 
-Only for users signed in with `POST /login/password` who have an intervention role (administrator, rédacteur, auteur, contributeur or lecteur). Show these screens when `account.can_view_interventions` is true. Workers and users without such a role get `403`. Lecteurs can only read. The other roles can also create, update and delete, as in the panel. Validation decisions (accept, refuse, request information, postpone) and archiving stay in the admin panel.
+Only for users signed in with `POST /login/password` who have an intervention role (administrator, rédacteur, auteur, contributeur or lecteur). Show these screens when `account.can_view_interventions` is true. Workers and users without such a role get `403`. Lecteurs can only read. The other roles can also create, update and delete, as in the panel. Show the "Nouvelle intervention" button only when `account.can_create_interventions` is true; for an existing intervention, use its `can_update` and `can_delete`. Validation decisions (accept, refuse, request information, postpone) and archiving stay in the admin panel.
 
 Each user sees the same interventions as in the panel: everything for an administrator; the validated ones, plus their own and those awaiting an auteur, for the other roles.
 
@@ -572,6 +573,7 @@ data class Account(
     val name: String,
     @SerialName("can_manage_tasks") val canManageTasks: Boolean,
     @SerialName("can_view_interventions") val canViewInterventions: Boolean,
+    @SerialName("can_create_interventions") val canCreateInterventions: Boolean,
 )
 
 @Serializable

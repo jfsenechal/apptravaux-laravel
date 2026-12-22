@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
 final class AccountResource extends JsonResource
 {
     /**
-     * @return array{type: string, id: int, name: string, can_manage_tasks: bool, can_view_interventions: bool}
+     * @return array{type: string, id: int, name: string, can_manage_tasks: bool, can_view_interventions: bool, can_create_interventions: bool}
      */
     public function toArray(Request $request): array
     {
@@ -32,6 +32,7 @@ final class AccountResource extends JsonResource
             'name' => $isWorker ? $this->resource->full_name : $this->resource->name,
             'can_manage_tasks' => Gate::forUser($this->resource)->allows('create', Task::class),
             'can_view_interventions' => Gate::forUser($this->resource)->allows('viewAny', Intervention::class),
+            'can_create_interventions' => Gate::forUser($this->resource)->allows('create', Intervention::class),
         ];
     }
 }

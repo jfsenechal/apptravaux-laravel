@@ -43,7 +43,7 @@ it('signs in the worker picked after the shared code', function () {
 
     $token = postJson('/api/v1/login/worker', ['code' => 'depot-2027', 'employee_id' => $worker->id, 'device_name' => 'Samsung A54'])
         ->assertOk()
-        ->assertJsonPath('account', ['type' => 'worker', 'id' => $worker->id, 'name' => 'Dupont Alain', 'can_manage_tasks' => false, 'can_view_interventions' => false])
+        ->assertJsonPath('account', ['type' => 'worker', 'id' => $worker->id, 'name' => 'Dupont Alain', 'can_manage_tasks' => false, 'can_view_interventions' => false, 'can_create_interventions' => false])
         ->json('token');
 
     getJson('/api/v1/me', ['Authorization' => "Bearer {$token}"])->assertOk()->assertJsonPath('data.id', $worker->id);
@@ -94,7 +94,7 @@ it('signs a worker in with the PIN alone', function () {
 
     $token = postJson('/api/v1/login/pin', ['pin' => $pin, 'device_name' => 'Samsung A54'])
         ->assertOk()
-        ->assertJsonPath('account', ['type' => 'worker', 'id' => $worker->id, 'name' => 'Dupont Alain', 'can_manage_tasks' => false, 'can_view_interventions' => false])
+        ->assertJsonPath('account', ['type' => 'worker', 'id' => $worker->id, 'name' => 'Dupont Alain', 'can_manage_tasks' => false, 'can_view_interventions' => false, 'can_create_interventions' => false])
         ->json('token');
 
     getJson('/api/v1/me', ['Authorization' => "Bearer {$token}"])
@@ -151,7 +151,14 @@ it('lets a user who can only read the interventions sign in', function () {
     passwordLogin(User::factory()->lecteur()->create())
         ->assertOk()
         ->assertJsonPath('account.can_manage_tasks', false)
-        ->assertJsonPath('account.can_view_interventions', true);
+        ->assertJsonPath('account.can_view_interventions', true)
+        ->assertJsonPath('account.can_create_interventions', false);
+});
+
+it('tells the app that a contributeur may create interventions', function () {
+    passwordLogin(User::factory()->contributeur()->create())
+        ->assertOk()
+        ->assertJsonPath('account.can_create_interventions', true);
 });
 
 it('returns 403 to a user without access to the tasks nor the interventions', function () {

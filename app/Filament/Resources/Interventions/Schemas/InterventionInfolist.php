@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Interventions\Schemas;
 
+use App\Models\Intervention;
 use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\FontWeight;
+use Illuminate\Database\Eloquent\Collection;
 
 final class InterventionInfolist
 {
@@ -21,12 +23,9 @@ final class InterventionInfolist
                     ->columnSpan(2)
                     ->columns(2)
                     ->schema([
-                        TextEntry::make('title')
-                            ->label('Intitulé')
-                            ->weight(FontWeight::Bold)
-                            ->columnSpanFull(),
                         TextEntry::make('description')
                             ->label('Description')
+                            ->hiddenLabel()
                             ->prose()
                             ->columnSpanFull(),
                         TextEntry::make('assignment')
@@ -70,6 +69,16 @@ final class InterventionInfolist
                         IconEntry::make('is_archived')->label('Archivée')->boolean(),
                         TextEntry::make('creator.name')->label('Encodé par'),
                         TextEntry::make('created_at')->label('Créée le')->dateTime('d/m/Y H:i'),
+                    ]),
+                Section::make('Documents')
+                    ->key('documents')
+                    ->columnSpanFull()
+                    ->hidden(fn (Intervention $record): bool => $record->documents->isEmpty())
+                    ->schema([
+                        ViewEntry::make('documents')
+                            ->hiddenLabel()
+                            ->view('filament.infolists.intervention-documents')
+                            ->state(fn (Intervention $record): Collection => $record->documents->sortByDesc('created_at')->values()),
                     ]),
             ]);
     }

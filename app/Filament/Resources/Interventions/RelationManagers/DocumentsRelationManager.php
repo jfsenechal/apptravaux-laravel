@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Interventions\RelationManagers;
 
+use App\Filament\Resources\Interventions\Actions\AddDocumentAction;
+use App\Filament\Resources\Interventions\Pages\ViewIntervention;
 use App\Models\Document;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
-use Filament\Forms\Components\FileUpload;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Number;
+use Livewire\Attributes\On;
 
 final class DocumentsRelationManager extends RelationManager
 {
@@ -25,6 +27,12 @@ final class DocumentsRelationManager extends RelationManager
     protected static ?string $title = 'Pièces jointes';
 
     protected static ?string $modelLabel = 'document';
+
+    /**
+     * Reloads the table when the header shortcut of the page adds a document.
+     */
+    #[On(ViewIntervention::RELATIONS_UPDATED)]
+    public function refreshDocuments(): void {}
 
     public function isReadOnly(): bool
     {
@@ -36,24 +44,7 @@ final class DocumentsRelationManager extends RelationManager
         return $schema
             ->columns(1)
             ->components([
-                FileUpload::make('file_path')
-                    ->label('Fichier')
-                    ->required()
-                    ->disk('local')
-                    ->directory(fn (): string => 'interventions/'.$this->getOwnerRecord()->getKey())
-                    ->visibility('private')
-                    ->maxSize(7168)
-                    ->acceptedFileTypes([
-                        'application/pdf',
-                        'image/jpeg',
-                        'image/png',
-                        'image/webp',
-                        'application/msword',
-                        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                        'application/vnd.ms-excel',
-                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                    ])
-                    ->storeFileNamesIn('original_name'),
+                AddDocumentAction::uploadField(fn (): Model => $this->getOwnerRecord()),
             ]);
     }
 
@@ -83,15 +74,7 @@ final class DocumentsRelationManager extends RelationManager
                 CreateAction::make()
                     ->label('Ajouter un document')
                     ->authorize(fn (): bool => $this->currentUser()->can('create', [Document::class, $this->getOwnerRecord()]))
-                    ->mutateDataUsing(function (array $data): array {
-                        $disk = Storage::disk('local');
-
-                        $data['user_id'] = $this->currentUser()->id;
-                        $data['mime_type'] = $disk->mimeType($data['file_path']) ?: 'application/octet-stream';
-                        $data['size'] = $disk->size($data['file_path']);
-
-                        return $data;
-                    }),
+                    ->mutateDataUsing(fn (array $data): array => AddDocumentAction::attributes($data, $this->currentUser())),
             ])
             ->recordActions([
                 Action::make('download')

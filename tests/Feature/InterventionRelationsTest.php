@@ -169,3 +169,104 @@ it('hides documents of pending items from lecteurs', function () {
 
     $this->get(route('documents.download', $document))->assertForbidden();
 });
+
+it('shows images and PDFs inline only to users who can view the intervention', function (string $mimeType) {
+    $document = Document::factory()->for($this->intervention)->create(['mime_type' => $mimeType]);
+    Storage::disk('local')->put($document->file_path, 'content');
+
+    actingAs(User::factory()->contributeur()->create());
+    $this->get(route('documents.preview', $document))->assertForbidden();
+
+    actingAs($this->contributeur);
+    $response = $this->get(route('documents.preview', $document))
+        ->assertOk()
+        ->assertHeader('Content-Type', $mimeType)
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+    expect($response->headers->get('Content-Disposition'))->toStartWith('inline');
+})->with(['image/png', 'application/pdf']);
+
+it('only offers other files as a download', function () {
+    $document = Document::factory()->for($this->intervention)->create([
+        'file_path' => 'interventions/'.$this->intervention->id.'/devis.docx',
+        'mime_type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ]);
+    Storage::disk('local')->put($document->file_path, 'content');
+    actingAs($this->admin);
+
+    $this->get(route('documents.preview', $document))->assertNotFound();
+});
+
+it('shows the documents of an intervention on its page', function () {
+    $photo = Document::factory()->for($this->intervention)->create(['original_name' => 'fuite.jpg', 'mime_type' => 'image/jpeg']);
+    $plan = Document::factory()->for($this->intervention)->create(['original_name' => 'plan.pdf']);
+    $quote = Document::factory()->for($this->intervention)->create(['original_name' => 'devis.xlsx', 'mime_type' => 'application/vnd.ms-excel']);
+    actingAs($this->admin);
+
+    livewire(ViewIntervention::class, ['record' => $this->intervention->getRouteKey()])
+        ->assertSchemaComponentVisible('documents')
+        ->assertSeeHtml('src="'.e(route('documents.preview', $photo)).'"')
+        ->assertSeeHtml('src="'.e(route('documents.preview', $plan)).'"')
+        ->assertDontSeeHtml(e(route('documents.preview', $quote)))
+        ->assertSeeHtml(e(route('documents.download', $quote)));
+});
+
+it('hides the documents section when there is none', function () {
+    actingAs($this->admin);
+
+    livewire(ViewIntervention::class, ['record' => $this->intervention->getRouteKey()])
+        ->assertDontSee('fuite.jpg')
+        ->assertSchemaComponentHidden('documents');
+});
+
+it('adds a follow-up from the header of the page and reloads the tabs', function () {
+    actingAs($this->contributeur);
+
+    livewire(ViewIntervention::class, ['record' => $this->intervention->getRouteKey()])
+        ->callAction('addFollowUp', data: ['content' => 'Matériel commandé'])
+        ->assertHasNoFormErrors()
+        ->assertDispatched(ViewIntervention::RELATIONS_UPDATED);
+
+    expect(FollowUp::query()->sole())
+        ->user_id->toBe($this->contributeur->id)
+        ->content->toBe('Matériel commandé');
+    Notification::assertSentTo($this->admin, FollowUpAdded::class);
+});
+
+it('adds a document from the header of the page and shows it at once', function () {
+    actingAs($this->contributeur);
+
+    livewire(ViewIntervention::class, ['record' => $this->intervention->getRouteKey()])
+        ->callAction('addDocument', data: ['file_path' => fakePdf('plan.pdf')])
+        ->assertHasNoFormErrors()
+        ->assertDispatched(ViewIntervention::RELATIONS_UPDATED)
+        ->assertSchemaComponentVisible('documents')
+        ->assertSee('plan.pdf');
+
+    $document = Document::query()->sole();
+    expect($document)
+        ->user_id->toBe($this->contributeur->id)
+        ->original_name->toBe('plan.pdf')
+        ->mime_type->toBe('application/pdf')
+        ->and($document->file_path)->toStartWith('interventions/'.$this->intervention->id.'/');
+    Storage::disk('local')->assertExists($document->file_path);
+});
+
+it('hides the header shortcuts from lecteurs', function () {
+    actingAs(User::factory()->lecteur()->create());
+
+    livewire(ViewIntervention::class, ['record' => $this->intervention->getRouteKey()])
+        ->assertActionHidden('addFollowUp')
+        ->assertActionHidden('addDocument');
+});
+
+it('reloads the tabs when a header shortcut adds a record', function (string $relationManager, Closure $create) {
+    actingAs($this->admin);
+    $component = relationManager($relationManager, $this->intervention)->loadTable();
+    $record = $create($this->intervention);
+
+    $component->dispatch(ViewIntervention::RELATIONS_UPDATED)->assertCanSeeTableRecords([$record]);
+})->with([
+    'documents' => [DocumentsRelationManager::class, fn (Intervention $intervention): Document => Document::factory()->for($intervention)->create()],
+    'follow-ups' => [FollowUpsRelationManager::class, fn (Intervention $intervention): FollowUp => FollowUp::factory()->for($intervention)->create()],
+]);

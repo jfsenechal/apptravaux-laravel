@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Interventions\Pages;
 
 use App\Filament\Resources\Interventions\Actions\AcceptInterventionAction;
+use App\Filament\Resources\Interventions\Actions\AddDocumentAction;
+use App\Filament\Resources\Interventions\Actions\AddFollowUpAction;
 use App\Filament\Resources\Interventions\Actions\ArchiveInterventionAction;
 use App\Filament\Resources\Interventions\Actions\PostponeInterventionAction;
 use App\Filament\Resources\Interventions\Actions\PrintInterventionPdfAction;
@@ -20,6 +22,11 @@ use Filament\Support\Icons\Heroicon;
 
 final class ViewIntervention extends ViewRecord
 {
+    /**
+     * Dispatched when a header shortcut adds a document or a follow-up, so the tabs reload.
+     */
+    public const string RELATIONS_UPDATED = 'intervention-relations-updated';
+
     protected static string $resource = InterventionResource::class;
 
     protected function getHeaderActions(): array
@@ -27,6 +34,8 @@ final class ViewIntervention extends ViewRecord
         return [
             EditAction::make()
                 ->icon(Heroicon::PencilSquare),
+            AddFollowUpAction::make(),
+            AddDocumentAction::make(),
             ActionGroup::make([
                 AcceptInterventionAction::make(),
                 RefuseInterventionAction::make(),

@@ -16,6 +16,13 @@ final class Document extends Model
     use HasFactory;
 
     /**
+     * The image types accepted on upload, all safe to show inline.
+     *
+     * @var list<string>
+     */
+    private const array IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+    /**
      * @return BelongsTo<Intervention, $this>
      */
     public function intervention(): BelongsTo
@@ -29,6 +36,24 @@ final class Document extends Model
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function isImage(): bool
+    {
+        return in_array($this->mime_type, self::IMAGE_TYPES, true);
+    }
+
+    public function isPdf(): bool
+    {
+        return $this->mime_type === 'application/pdf';
+    }
+
+    /**
+     * Images and PDFs are shown in the page; the other files can only be downloaded.
+     */
+    public function isPreviewable(): bool
+    {
+        return $this->isImage() || $this->isPdf();
     }
 
     protected static function booted(): void

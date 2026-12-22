@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Interventions\RelationManagers;
 
+use App\Filament\Resources\Interventions\Actions\AddFollowUpAction;
+use App\Filament\Resources\Interventions\Pages\ViewIntervention;
 use App\Models\FollowUp;
 use App\Models\Intervention;
 use App\Models\User;
@@ -11,12 +13,12 @@ use App\Services\InterventionWorkflowService;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Textarea;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Attributes\On;
 
 final class FollowUpsRelationManager extends RelationManager
 {
@@ -25,6 +27,12 @@ final class FollowUpsRelationManager extends RelationManager
     protected static ?string $title = 'Suivis';
 
     protected static ?string $modelLabel = 'suivi';
+
+    /**
+     * Reloads the table when the header shortcut of the page adds a follow-up.
+     */
+    #[On(ViewIntervention::RELATIONS_UPDATED)]
+    public function refreshFollowUps(): void {}
 
     public function isReadOnly(): bool
     {
@@ -36,11 +44,7 @@ final class FollowUpsRelationManager extends RelationManager
         return $schema
             ->columns(1)
             ->components([
-                Textarea::make('content')
-                    ->label('Suivi')
-                    ->required()
-                    ->rows(5)
-                    ->maxLength(10000),
+                AddFollowUpAction::contentField(),
             ]);
     }
 

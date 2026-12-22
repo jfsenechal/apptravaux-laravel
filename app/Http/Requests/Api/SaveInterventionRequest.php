@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api;
 
-use App\Enums\Role;
 use App\Models\Intervention;
 use App\Models\Status;
 use App\Models\User;
@@ -83,7 +82,7 @@ final class SaveInterventionRequest extends FormRequest
             /** @var User $user */
             $user = $this->user();
 
-            if ($user->hasAnyRole(Role::Admin, Role::Redacteur)) {
+            if ($user->canPickAnyInterventionStatus()) {
                 return;
             }
 

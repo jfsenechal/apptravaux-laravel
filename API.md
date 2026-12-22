@@ -440,6 +440,13 @@ Returns `{ "data": { intervention } }`, or `403` if the user cannot see it.
 
 The choices for the filters and the form: `statuses` (with `is_initial`), `priorities` (with `level`), `workflow_states` (`value` and `label`), `domains`, `categories`, `buildings`, `services` and `creators`, each with `id` and `name`.
 
+`can_pick_any_status` tells the form which statuses to offer, the same way as the panel:
+
+- `true` (administrators and rédacteurs): every status.
+- `false` (the other roles): on create, only the statuses with `is_initial: true`. On update, those plus the intervention's current `status.id`, so the user can keep it.
+
+Another status is refused with `422` and `errors.status_id`: "Vous ne pouvez choisir que l'état initial."
+
 `defaults` gives the values the panel preselects in a new intervention: `category_id` ("Intervention"), `priority_id` ("Normal") and `status_id` (the initial status). Any of them can be null.
 
 ### `POST /interventions` and `PUT /interventions/{id}`

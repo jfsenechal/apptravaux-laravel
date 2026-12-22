@@ -78,6 +78,14 @@ final class User extends Authenticatable implements FilamentUser, HasAppAuthenti
     }
 
     /**
+     * Admin and Redacteur may give an intervention any status; the others only an initial one, or keep the current one.
+     */
+    public function canPickAnyInterventionStatus(): bool
+    {
+        return $this->hasAnyRole(Role::Admin, Role::Redacteur);
+    }
+
+    /**
      * Roles allowed to read the interventions, in the panel and in the API.
      */
     public function canViewInterventions(): bool

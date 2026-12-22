@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Interventions\Schemas;
 
-use App\Enums\Role;
 use App\Models\Category;
 use App\Models\Intervention;
 use App\Models\Priority;
@@ -139,7 +138,7 @@ final class InterventionForm
     {
         $user = auth()->user();
 
-        return $user instanceof User && $user->hasAnyRole(Role::Admin, Role::Redacteur);
+        return $user instanceof User && $user->canPickAnyInterventionStatus();
     }
 
     private static function statusField(): Select

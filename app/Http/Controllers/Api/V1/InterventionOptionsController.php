@@ -15,6 +15,7 @@ use App\Models\Service;
 use App\Models\Status;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -22,12 +23,16 @@ use Illuminate\Support\Facades\Gate;
  */
 final class InterventionOptionsController extends Controller
 {
-    public function __invoke(): JsonResponse
+    public function __invoke(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', Intervention::class);
 
+        /** @var User $user */
+        $user = $request->user();
+
         return response()->json(['data' => [
             'statuses' => Status::query()->orderBy('position')->orderBy('name')->get(['id', 'name', 'is_initial']),
+            'can_pick_any_status' => $user->canPickAnyInterventionStatus(),
             'priorities' => Priority::query()->orderByDesc('level')->get(['id', 'name', 'level']),
             'workflow_states' => array_map(fn (WorkflowState $state): array => [
                 'value' => $state->value,

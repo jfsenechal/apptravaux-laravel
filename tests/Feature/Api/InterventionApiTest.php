@@ -170,3 +170,11 @@ it('gives the choices of the filters', function () {
         ->assertJsonStructure(['data' => ['statuses', 'priorities', 'workflow_states', 'domains', 'categories', 'buildings', 'creators']])
         ->assertJsonPath('data.workflow_states.0', ['value' => 'auteur_checking', 'label' => 'En attente de validation par un auteur']);
 });
+
+it('tells the app whether the user may pick any status', function () {
+    Sanctum::actingAs(User::factory()->auteur()->create());
+    getJson('/api/v1/intervention-options')->assertJsonPath('data.can_pick_any_status', false);
+
+    Sanctum::actingAs(User::factory()->redacteur()->create());
+    getJson('/api/v1/intervention-options')->assertJsonPath('data.can_pick_any_status', true);
+});

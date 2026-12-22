@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Interventions\Pages;
 
 use App\Enums\Role;
-use App\Enums\WorkflowState;
 use App\Filament\Resources\Interventions\InterventionResource;
-use App\Models\Category;
 use App\Models\Intervention;
 use App\Models\User;
 use Filament\Actions\CreateAction;
@@ -72,12 +70,7 @@ final class ListInterventions extends ListRecords
             ];
         }
 
-        return [
-            'category' => Category::query()->where('name', Category::DEFAULT_NAME)->value('id'),
-            'workflow_state' => WorkflowState::Published->value,
-            'is_archived' => 0,
-            'is_assigned_to_private' => 0,
-        ];
+        return Intervention::defaultListFilters();
     }
 
     /**

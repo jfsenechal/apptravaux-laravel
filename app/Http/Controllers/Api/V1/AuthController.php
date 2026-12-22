@@ -80,7 +80,11 @@ final class AuthController extends Controller
 
         $this->ensureSecondFactorIsValid($user, $request->string('code')->toString());
 
-        abort_unless($user->canUseTasks(), 403, "Votre compte n'a pas accès aux tâches.");
+        abort_unless(
+            $user->canUseTasks() || $user->canViewInterventions(),
+            403,
+            "Votre compte n'a pas accès aux tâches ni aux interventions.",
+        );
 
         return $this->issueToken($user, $request->string('device_name')->toString());
     }

@@ -9,6 +9,7 @@ Reference for the mobile app that shows the workers **all** their tasks, eligibl
 - [Reading the tasks](#reading-the-tasks)
 - [Sending feedback](#sending-feedback)
 - [Managing tasks (planners)](#managing-tasks-planners)
+- [Interventions (users)](#interventions-users)
 - [Errors](#errors)
 - [Android setup](#android-setup)
 - [Suggested screens](#suggested-screens)
@@ -29,6 +30,9 @@ Reference for the mobile app that shows the workers **all** their tasks, eligibl
 | `PUT /tasks/{id}` | planner | Replace a task |
 | `DELETE /tasks/{id}` | planner | Delete a task |
 | `GET /task-options` | planner | Choices for the task form |
+| `GET /interventions` | user | List interventions, with the filters of the panel |
+| `GET /interventions/{id}` | user | One intervention |
+| `GET /intervention-options` | user | Choices for the intervention filters |
 
 All paths start with `/api/v1`. To try it with curl:
 
@@ -118,7 +122,8 @@ Response `200`:
     "type": "worker",
     "id": 1,
     "name": "Dupont Alain",
-    "can_manage_tasks": false
+    "can_manage_tasks": false,
+    "can_view_interventions": false
   }
 }
 ```
@@ -144,7 +149,7 @@ Anyone who has the code can sign in as any worker. Change the code if it leaks o
 1. Send the username and password without `code`.
 2. If the response is `422` with `errors.code`, ask for the 6-digit code and send everything again.
 
-The response is the same as for a worker, with `"type": "user"`. Wrong credentials return `422` with `errors.username`. A user without access to the tasks gets `403`.
+The response is the same as for a worker, with `"type": "user"`. Wrong credentials return `422` with `errors.username`. A user with neither the task role nor an intervention role gets `403`.
 
 ### Login limits
 
@@ -163,7 +168,7 @@ Over the limit, the response is `429`, even with the right code. Wait for the nu
 Returns the account, here wrapped in `data`:
 
 ```json
-{ "data": { "type": "worker", "id": 1, "name": "Dupont Alain", "can_manage_tasks": false } }
+{ "data": { "type": "worker", "id": 1, "name": "Dupont Alain", "can_manage_tasks": false, "can_view_interventions": false } }
 ```
 
 Call it when the app starts to check that the token still works.
@@ -352,6 +357,82 @@ Returns `204` without a body.
 
 The category of a task and its linked interventions can only be changed in the admin panel.
 
+## Interventions (users)
+
+Only for users signed in with `POST /login/password` who have an intervention role (administrator, rédacteur, auteur, contributeur or lecteur). Show these screens when `account.can_view_interventions` is true. Workers and users without such a role get `403`. The API is read-only: changes are made in the admin panel.
+
+Each user sees the same interventions as in the panel: everything for an administrator; the validated ones, plus their own and those awaiting an auteur, for the other roles.
+
+### The intervention object
+
+```json
+{
+  "id": 12,
+  "title": "Fuite au toit",
+  "description": "...",
+  "assignment": null,
+  "solution": null,
+  "priority": { "id": 3, "name": "Urgent", "level": 3 },
+  "status": { "id": 1, "name": "En cours" },
+  "workflow_state": "published",
+  "workflow_state_label": "Validé",
+  "domain": { "id": 2, "name": "Toiture" },
+  "category": { "id": 1, "name": "Travaux" },
+  "building": { "id": 5, "name": "Hôtel de ville" },
+  "service": null,
+  "creator": { "id": 4, "name": "Marie Dupuis" },
+  "introduced_on": "2026-03-10",
+  "execution_on": null,
+  "solved_on": null,
+  "is_transmitted": false,
+  "is_assigned_to_private": false,
+  "needs_visit": false,
+  "is_archived": false
+}
+```
+
+`domain`, `building`, `service` and the dates other than `introduced_on` can be null.
+
+### `GET /interventions`
+
+The same filters as the interventions table of the panel. Every parameter is optional and they combine.
+
+**Without any filter, the defaults of the panel's main list apply**: the "Intervention" category, validated, not archived, not assigned to a private company, and without the postponed ones. Sending any filter turns all the defaults off, so send the ones you still want. To list everything the user can see, send one filter empty, for example `GET /interventions?keyword=`. `sort`, `per_page` and `page` are not filters: they keep the defaults.
+
+| Parameter | Panel filter | Rules |
+| --- | --- | --- |
+| `id` | Numéro | Integer |
+| `keyword` | Mot clef | Searched in the title, description and assignment |
+| `status[]` | État | One or more status ids: `status[]=1&status[]=2` |
+| `priority` | Priorité | Priority id |
+| `introduced_from`, `introduced_until` | Introduite du / au | Dates, both included |
+| `is_assigned_to_private` | Affectée à un privé | `1` or `0` |
+| `domain` | Type | Domain id |
+| `creator` | Encodé par | User id |
+| `building` | Bâtiment | Building id |
+| `workflow_state` | Validation | `auteur_checking`, `admin_checking`, `published` or `refused` |
+| `category` | Catégorie | Category id |
+| `is_archived` | Archivée | `1` or `0` |
+| `postponed` | Afficher les reportées / tab Reportées | `1`: only the postponed ones (not archived, to do after today). `0`: without them |
+| `awaiting_validation` | Tab À valider | `1`: only those waiting for the decision of this user |
+| `sort` | Column sort | `id`, `title`, `priority`, `introduced_on` or `execution_on`; prefix with `-` for descending, e.g. `-introduced_on` |
+| `per_page`, `page` | | 1 to 100, default 50 |
+
+As for the tasks, send `1` or `0`, not `true` or `false`. Without `sort`, the list is sorted as in the panel: highest priority first, then the oldest. The response is paginated like `GET /tasks`, and the `links` keep the filters.
+
+```bash
+curl "$BASE/interventions?status[]=1&status[]=2&is_archived=0&keyword=toit" \
+  -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN"
+```
+
+### `GET /interventions/{id}`
+
+Returns `{ "data": { intervention } }`, or `403` if the user cannot see it.
+
+### `GET /intervention-options`
+
+The choices for the filters: `statuses`, `priorities` (with `level`), `workflow_states` (`value` and `label`), `domains`, `categories`, `buildings` and `creators`, each with `id` and `name`.
+
 ## Errors
 
 Errors have a `message`. Validation errors also have `errors`, with a list of messages per field:
@@ -431,6 +512,7 @@ data class Account(
     val id: Long,
     val name: String,
     @SerialName("can_manage_tasks") val canManageTasks: Boolean,
+    @SerialName("can_view_interventions") val canViewInterventions: Boolean,
 )
 
 @Serializable

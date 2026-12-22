@@ -6,19 +6,23 @@ namespace App\Policies;
 
 use App\Enums\Role;
 use App\Enums\WorkflowState;
+use App\Models\Employee;
 use App\Models\Intervention;
 use App\Models\User;
 
+/**
+ * Workers signed in to the mobile app (employees) never see the interventions: only users do.
+ */
 final class InterventionPolicy
 {
-    public function viewAny(User $user): bool
+    public function viewAny(User|Employee $user): bool
     {
-        return $user->hasAnyRole(Role::Admin, Role::Redacteur, Role::Auteur, Role::Contributeur, Role::Lecteur);
+        return $user instanceof User && $user->canViewInterventions();
     }
 
-    public function view(User $user, Intervention $intervention): bool
+    public function view(User|Employee $user, Intervention $intervention): bool
     {
-        return Intervention::query()
+        return $user instanceof User && Intervention::query()
             ->visibleTo($user)
             ->whereKey($intervention->getKey())
             ->exists();

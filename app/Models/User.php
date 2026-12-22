@@ -77,6 +77,14 @@ final class User extends Authenticatable implements FilamentUser, HasAppAuthenti
         return $this->hasAnyRole(...Role::creatorRoles());
     }
 
+    /**
+     * Roles allowed to read the interventions, in the panel and in the API.
+     */
+    public function canViewInterventions(): bool
+    {
+        return $this->hasAnyRole(...Role::workflowPrecedence());
+    }
+
     public function canUseTasks(): bool
     {
         return $this->hasAnyRole(Role::Admin, Role::Task);

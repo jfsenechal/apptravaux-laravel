@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\ApiIndexController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\InterventionController;
+use App\Http\Controllers\Api\V1\InterventionOptionsController;
 use App\Http\Controllers\Api\V1\TaskController;
 use App\Http\Controllers\Api\V1\TaskFeedbackController;
 use App\Http\Controllers\Api\V1\TaskOptionsController;
@@ -23,5 +25,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::get('/task-options', TaskOptionsController::class)->name('task-options');
         Route::apiResource('tasks', TaskController::class);
         Route::put('/tasks/{task}/feedback', [TaskFeedbackController::class, 'update'])->name('tasks.feedback.update');
+
+        Route::get('/intervention-options', InterventionOptionsController::class)->name('intervention-options');
+        Route::apiResource('interventions', InterventionController::class)->only(['index', 'show']);
     });
 });

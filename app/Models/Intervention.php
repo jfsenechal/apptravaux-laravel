@@ -21,6 +21,21 @@ final class Intervention extends Model
     use HasFactory;
 
     /**
+     * Default filters of the main list, in the panel and in the API.
+     *
+     * @return array{category: ?int, workflow_state: string, is_archived: int, is_assigned_to_private: int}
+     */
+    public static function defaultListFilters(): array
+    {
+        return [
+            'category' => Category::query()->where('name', Category::DEFAULT_NAME)->value('id'),
+            'workflow_state' => WorkflowState::Published->value,
+            'is_archived' => 0,
+            'is_assigned_to_private' => 0,
+        ];
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function creator(): BelongsTo

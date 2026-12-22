@@ -16,7 +16,9 @@ use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Platform;
 use Filament\Support\Enums\Width;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
+use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -40,6 +42,12 @@ final class AdminPanelProvider extends PanelProvider
                     ->recoverable(),
             )
             ->brandName('App Travaux')
+            ->favicon(asset('favicon.ico'))
+            ->renderHook(
+                PanelsRenderHook::SIMPLE_PAGE_START,
+                fn (): View => view('filament.auth.login-logo'),
+                scopes: Login::class,
+            )
             ->sidebarFullyCollapsibleOnDesktop()
             ->maxContentWidth(Width::Full)
             ->sidebarWidth('17rem')

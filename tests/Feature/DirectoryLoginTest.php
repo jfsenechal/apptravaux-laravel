@@ -139,3 +139,10 @@ it('lands on the dashboard when the user may not list the interventions', functi
 
     attemptLogin('jdoe', 'ad-secret')->assertRedirect(Filament::getUrl());
 });
+
+it('shows the application logo and favicon on the login page', function () {
+    $this->get(Filament::getLoginUrl())
+        ->assertOk()
+        ->assertSee('images/applications-engineering-icon.png')
+        ->assertSee('favicon.ico');
+});

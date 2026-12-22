@@ -46,6 +46,7 @@ it('creates an intervention in the workflow state of its creator and asks for va
         ->assertJsonPath('data.workflow_state', 'auteur_checking')
         ->assertJsonPath('data.creator.id', $contributeur->id)
         ->assertJsonPath('data.labour_cost', '120.50')
+        ->assertJsonPath('data.is_archived', false)
         ->assertJsonPath('data.can_update', true);
 
     $intervention = Intervention::query()->sole();

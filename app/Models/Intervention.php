@@ -21,6 +21,16 @@ final class Intervention extends Model
     use HasFactory;
 
     /**
+     * Same default as the column, so that a new intervention is not archived before it is read again
+     * (the API returns it right after creating it).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_archived' => false,
+    ];
+
+    /**
      * Default filters of the main list, in the panel and in the API.
      *
      * @return array{category: ?int, workflow_state: string, is_archived: int, is_assigned_to_private: int}

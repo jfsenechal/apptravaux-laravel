@@ -48,6 +48,7 @@ final class InterventionInfolist
                     ]),
                 Section::make('Statut')
                     ->columnSpan(1)
+                    ->columns(2)
                     ->schema([
                         TextEntry::make('id')->label('Numéro'),
                         TextEntry::make('workflow_state')->label('Validation')->badge(),

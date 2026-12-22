@@ -19,6 +19,7 @@ final class DocumentPreviewController extends Controller
         Gate::authorize('view', $document);
 
         abort_unless($document->isPreviewable(), 404);
+        abort_if(Storage::disk('local')->missing($document->file_path), 404);
 
         return Storage::disk('local')->response($document->file_path, $document->original_name, [
             'Content-Type' => $document->mime_type,

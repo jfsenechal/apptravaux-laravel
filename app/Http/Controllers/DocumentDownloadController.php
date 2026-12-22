@@ -15,6 +15,8 @@ final class DocumentDownloadController extends Controller
     {
         Gate::authorize('view', $document);
 
+        abort_if(Storage::disk('local')->missing($document->file_path), 404);
+
         return Storage::disk('local')->download($document->file_path, $document->original_name);
     }
 }

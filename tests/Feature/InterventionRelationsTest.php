@@ -200,6 +200,13 @@ it('only offers other files as a download', function () {
     $this->get(route('documents.preview', $document))->assertNotFound();
 });
 
+it('answers not found when the stored file is missing', function (string $route) {
+    $document = Document::factory()->for($this->intervention)->create(['mime_type' => 'image/jpeg']);
+    actingAs($this->admin);
+
+    $this->get(route($route, $document))->assertNotFound();
+})->with(['documents.preview', 'documents.download']);
+
 it('shows the documents of an intervention on its page', function () {
     $photo = Document::factory()->for($this->intervention)->create(['original_name' => 'fuite.jpg', 'mime_type' => 'image/jpeg']);
     $plan = Document::factory()->for($this->intervention)->create(['original_name' => 'plan.pdf']);

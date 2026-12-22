@@ -52,6 +52,8 @@ final class InterventionPdfController extends Controller
             'title' => 'Interventions',
         ])
             ->format('a4')
+            ->margins(top: 12, right: 12, bottom: 16, left: 12, unit: 'mm')
+            ->footerView('pdf.footer', ['title' => 'Interventions'])
             ->name('interventions-'.now()->format('Y-m-d').'.pdf')
             ->download();
     }

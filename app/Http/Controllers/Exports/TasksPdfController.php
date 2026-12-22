@@ -26,6 +26,8 @@ final class TasksPdfController extends Controller
         ])
             ->landscape()
             ->format('a4')
+            ->margins(top: 12, right: 12, bottom: 16, left: 12, unit: 'mm')
+            ->footerView('pdf.footer', ['title' => 'Tâches — '.$request->periodTitle()])
             ->name(sprintf('taches-%s-%s.pdf', Str::slug($request->subject()), $request->periodLabel()))
             ->download();
     }

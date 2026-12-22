@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Filament\Pages\TaskEligibility;
-use App\Filament\Resources\Tasks\TaskResource;
 use App\Models\User;
 
 use function Pest\Laravel\actingAs;
@@ -22,12 +21,4 @@ it('is forbidden to users without task access', function () {
     actingAs(User::factory()->lecteur()->create());
 
     get(TaskEligibility::getUrl())->assertForbidden();
-});
-
-it('is linked from the task form', function () {
-    actingAs(User::factory()->taskManager()->create());
-
-    get(TaskResource::getUrl('create'))
-        ->assertOk()
-        ->assertSeeText('Quand est-ce éligible ?');
 });

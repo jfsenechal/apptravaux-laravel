@@ -43,6 +43,7 @@ it('can render the edit page', function () {
 it('can render column', function (string $column) {
     livewire(ListUsers::class)
         ->loadTable()
+        ->toggleAllTableColumns()
         ->assertCanRenderTableColumn($column);
 })->with(['username', 'name', 'email', 'roles', 'notify_by_email', 'created_at']);
 

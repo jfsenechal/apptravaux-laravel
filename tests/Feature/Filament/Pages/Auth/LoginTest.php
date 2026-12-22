@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Filament\Pages\Auth\Login;
+use App\Filament\Resources\Interventions\InterventionResource;
 use Filament\Facades\Filament;
 
 use function Pest\Livewire\livewire;
@@ -33,8 +34,11 @@ test('an unauthenticated user can login', function () {
         ->assertHasNoFormErrors();
 });
 
-test('an authenticated user can access the admin panel', function () {
+test('an authenticated user is sent to the interventions when opening the admin panel', function () {
     $this->get('admin')
+        ->assertRedirect(InterventionResource::getUrl('index'));
+
+    $this->get(InterventionResource::getUrl('index'))
         ->assertOk();
 });
 

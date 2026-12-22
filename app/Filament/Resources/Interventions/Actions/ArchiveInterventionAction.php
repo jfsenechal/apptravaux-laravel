@@ -17,7 +17,7 @@ final class ArchiveInterventionAction
         return Action::make('archive')
             ->label('Archiver')
             ->icon(Heroicon::ArchiveBox)
-            ->color('gray')
+            ->color('warning')
             ->authorize('archive')
             ->requiresConfirmation()
             ->modalDescription("L'intervention sera archivée et un mail sera envoyé.")

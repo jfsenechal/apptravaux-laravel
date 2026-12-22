@@ -17,7 +17,7 @@ final class UnarchiveInterventionAction
         return Action::make('unarchive')
             ->label('Désarchiver')
             ->icon(Heroicon::ArrowUturnLeft)
-            ->color('gray')
+            ->color('warning')
             ->authorize('unarchive')
             ->requiresConfirmation()
             ->action(function (Action $action, Intervention $record): void {

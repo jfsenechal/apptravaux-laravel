@@ -15,7 +15,7 @@ final class PrintInterventionPdfAction
         return Action::make('pdf')
             ->label('PDF')
             ->icon(Heroicon::DocumentArrowDown)
-            ->color('gray')
+            ->color('success')
             ->authorize('view')
             ->url(fn (Intervention $record): string => route('exports.interventions.pdf', ['ids' => $record->id]))
             ->openUrlInNewTab();

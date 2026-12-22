@@ -207,7 +207,6 @@ it('renders every resource page for an admin', function (string $url) {
     'villages' => fn () => VillageResource::getUrl('index'),
     'places' => fn () => PlaceResource::getUrl('index'),
     'teams' => fn () => TeamResource::getUrl('index'),
-    'dashboard' => fn () => route('filament.admin.pages.dashboard'),
 ]);
 
 it('manages employee absences', function () {

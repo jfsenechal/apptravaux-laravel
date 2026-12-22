@@ -80,7 +80,9 @@ final class TaskEligibility extends Page
     private static function bulletList(array $items): UnorderedList
     {
         return UnorderedList::make(array_map(
-            fn (string $item): Text => Text::make($item)->size(TextSize::Small)->color('neutral'),
+            fn (string $item): Text => Text::make($item)
+                ->size(TextSize::Small)
+                ->color('neutral'),
             $items,
         ))
             ->columns(1)

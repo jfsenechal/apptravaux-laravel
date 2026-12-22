@@ -270,3 +270,12 @@ it('reloads the tabs when a header shortcut adds a record', function (string $re
     'documents' => [DocumentsRelationManager::class, fn (Intervention $intervention): Document => Document::factory()->for($intervention)->create()],
     'follow-ups' => [FollowUpsRelationManager::class, fn (Intervention $intervention): FollowUp => FollowUp::factory()->for($intervention)->create()],
 ]);
+
+it('keeps the line breaks of the description without rendering its HTML', function () {
+    $this->intervention->update(['description' => "Fuite au toit\nSalle <b>B</b>", 'assignment' => null]);
+    actingAs($this->admin);
+
+    livewire(ViewIntervention::class, ['record' => $this->intervention->getRouteKey()])
+        ->assertSeeHtml('Fuite au toit<br />')
+        ->assertSeeHtml('Salle &lt;b&gt;B&lt;/b&gt;');
+});

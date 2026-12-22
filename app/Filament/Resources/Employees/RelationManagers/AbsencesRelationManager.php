@@ -52,9 +52,16 @@ final class AbsencesRelationManager extends RelationManager
             ->recordTitleAttribute('reason')
             ->defaultSort('starts_on', 'desc')
             ->columns([
-                TextColumn::make('reason')->label('Raison'),
-                TextColumn::make('starts_on')->label('Du')->date('d/m/Y')->sortable(),
-                TextColumn::make('ends_on')->label('Au')->date('d/m/Y')->sortable(),
+                TextColumn::make('reason')
+                    ->label('Raison'),
+                TextColumn::make('starts_on')
+                    ->label('Du')
+                    ->date('d/m/Y')
+                    ->sortable(),
+                TextColumn::make('ends_on')
+                    ->label('Au')
+                    ->date('d/m/Y')
+                    ->sortable(),
             ])
             ->headerActions([
                 CreateAction::make(),

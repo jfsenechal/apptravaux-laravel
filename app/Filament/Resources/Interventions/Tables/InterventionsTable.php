@@ -107,7 +107,11 @@ final class InterventionsTable
             ->filters([
                 Filter::make('id')
                     ->form([
-                        TextInput::make('value')->label('Numéro')->hiddenLabel()->placeholder('Numéro')->integer(),
+                        TextInput::make('value')
+                            ->label('Numéro')
+                            ->hiddenLabel()
+                            ->placeholder('Numéro')
+                            ->integer(),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         $data['value'] ?? null,
@@ -118,7 +122,10 @@ final class InterventionsTable
                     ),
                 Filter::make('title')
                     ->form([
-                        TextInput::make('value')->label('Mot clef')->hiddenLabel()->placeholder('Mot clef'),
+                        TextInput::make('value')
+                            ->label('Mot clef')
+                            ->hiddenLabel()
+                            ->placeholder('Mot clef'),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query->when(
                         $data['value'] ?? null,
@@ -149,8 +156,14 @@ final class InterventionsTable
                     ->columns(2)
                     ->columnSpan(2)
                     ->form([
-                        DatePicker::make('from')->label('Introduite à partir du')->hiddenLabel()->prefix('Du'),
-                        DatePicker::make('until')->label("Introduite jusqu'au")->hiddenLabel()->prefix('Au'),
+                        DatePicker::make('from')
+                            ->label('Introduite à partir du')
+                            ->hiddenLabel()
+                            ->prefix('Du'),
+                        DatePicker::make('until')
+                            ->label("Introduite jusqu'au")
+                            ->hiddenLabel()
+                            ->prefix('Au'),
                     ])
                     ->query(fn (Builder $query, array $data): Builder => $query
                         ->when(

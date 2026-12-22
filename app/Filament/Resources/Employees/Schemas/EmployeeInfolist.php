@@ -21,8 +21,10 @@ final class EmployeeInfolist
                 Section::make()
                     ->columns(2)
                     ->schema([
-                        TextEntry::make('last_name')->label('Nom'),
-                        TextEntry::make('first_name')->label('Prénom'),
+                        TextEntry::make('last_name')
+                            ->label('Nom'),
+                        TextEntry::make('first_name')
+                            ->label('Prénom'),
                         TextEntry::make('teams.name')
                             ->label('Équipes')
                             ->badge()

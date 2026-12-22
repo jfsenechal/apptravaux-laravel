@@ -65,8 +65,13 @@ final class TaskInfolist
                     ->columnSpan(1)
                     ->columns(2)
                     ->schema([
-                        TextEntry::make('period')->label('Période')->badge()->color('gray'),
-                        IconEntry::make('is_eligible')->label('Éligible')->boolean(),
+                        TextEntry::make('period')
+                            ->label('Période')
+                            ->badge()
+                            ->color('gray'),
+                        IconEntry::make('is_eligible')
+                            ->label('Éligible')
+                            ->boolean(),
                         TextEntry::make('duration_minutes')
                             ->label('Durée (retour des ouvriers)')
                             ->formatStateUsing(fn (int $state): string => Task::formatMinutes($state))
@@ -79,8 +84,11 @@ final class TaskInfolist
                             ->label('Commentaire (retour des ouvriers)')
                             ->columnSpanFull()
                             ->visible(fn (Task $record): bool => filled($record->feedback_comment)),
-                        TextEntry::make('creator.name')->label('Encodé par'),
-                        TextEntry::make('created_at')->label('Créée le')->dateTime('d/m/Y H:i'),
+                        TextEntry::make('creator.name')
+                            ->label('Encodé par'),
+                        TextEntry::make('created_at')
+                            ->label('Créée le')
+                            ->dateTime('d/m/Y H:i'),
                     ]),
             ]);
     }

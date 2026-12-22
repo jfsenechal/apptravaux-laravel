@@ -17,8 +17,11 @@ final class TeamInfolist
         return $schema
             ->columns(2)
             ->components([
-                TextEntry::make('name')->label('Nom'),
-                IconEntry::make('default_eligible')->label('Éligible par défaut')->boolean(),
+                TextEntry::make('name')
+                    ->label('Nom'),
+                IconEntry::make('default_eligible')
+                    ->label('Éligible par défaut')
+                    ->boolean(),
                 TextEntry::make('members')
                     ->label('Ouvriers')
                     ->state(fn (Team $record): array => $record->employees()

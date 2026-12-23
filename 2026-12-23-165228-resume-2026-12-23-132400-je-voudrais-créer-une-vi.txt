@@ -1,0 +1,1036 @@
+ ▐▛███▛█   Claude Code v2.1.357
+▝▜██████▀  Opus 5.6 with medium effort · Claude Pro
+ ▝▝   ▝▝   /var/www/apptravaux-laravel
+
+  ✉ You've got mail · a letter from the Claude Code team · /letter to open
+
+❯ resume                                                                        
+  2026-12-23-132400-je-voudrais-créer-une-vidéo-présentant-la-nouvell.txt       
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● J'ai relu la conversation. Voici où on en est.
+
+  Objectif : une vidéo d'environ 4 minutes qui présente la nouvelle app, centrée
+  sur les tâches, avec l'app web et l'app Android.
+
+  Outils
+  - Tournage : OBS, déjà installé sur ton PC (tu avais écrit « ods », j'ai
+    compris OBS). Pour afficher le téléphone, scrcpy ou l'émulateur.
+  - Montage : je t'ai conseillé Kdenlive, mais tu n'as pas encore confirmé.
+
+  Scénario, déjà écrit avec la voix off
+  1. Introduction et connexion (15 s)
+  2. Calendrier (30 s)
+  3. Création d'une tâche, le cœur de la vidéo (50 s)
+  4. Garde-fous : chevauchement, absence, plus de 9 h (30 s)
+  5. Éligibilité (20 s)
+  6. Liste et filtres (25 s)
+  7. Retour de l'ouvrier sur Android, puis les deux écrans côte à côte (50 s)
+  8. Exports PDF et Excel (20 s)
+  9. Conclusion (10 s)
+
+  Pour raccourcir, tu peux enlever les scènes 6 et 8.
+
+  Ce qui reste à faire
+  - Données de démo : équipes et ouvriers fictifs, calendrier rempli, tâche du
+    jour sans retour, ouvrier déjà occupé demain matin et une absence.
+  - Partie Android à vérifier : je n'avais pas trouvé le code de l'app sur ton
+    PC, donc la scène 7 est écrite à partir de l'API. Si tu me donnes le chemin
+    du projet, je l'adapte aux vrais écrans.
+  - Ensuite : tournage, montage et voix off.
+
+  La prochaine étape logique est le seeder. Je le prévois pour une base de démo
+  séparée, afin de ne pas toucher à tes données actuelles et de pouvoir
+  recommencer le tournage à volonté.
+
+  Veux-tu que je crée ce seeder de démo, avec une base séparée ?
+
+✻ Worked for 11s · done 2:33 PM
+
+❯ oui, crée le seeder de démo avec une base séparée, android project            
+  /home/jfsenechal/AndroidStudioProjects/Apptravaux/, smarphone connected and   
+  scrcpy installed                                                              
+
+  Ran 9 shell commands · 1 failed (ctrl+o to expand)
+
+● Compris : j'évite les recherches sur tout le disque et je lance en parallèle
+  ce qui peut l'être. Je lis la suite du code.
+
+  Called laravel-boost, ran 7 shell commands (ctrl+o to expand)
+
+● Skill(testing-best-practices)
+  ⎿  Loaded skill
+
+● Skill(laravel-best-practices)
+  ⎿  Loaded skill
+
+● Bash(cd /var/www/apptravaux-laravel
+      php artisan make:seeder DemoSeeder --no-interaction && php artisan
+      make:command ResetDemoCommand --no-interaction && php artisan…)
+  ⎿     INFO  Seeder [database/seeders/DemoSeeder.php] created successfully
+     .
+     … +62 lines (ctrl+o to expand)
+  ⎿  Created database/seeders/DemoSeeder.php +350
+        1 +<?php                                                         
+        2 +                                                              
+        3 +declare(strict_types=1);                                      
+        4 +                                                              
+        5 +namespace Database\Seeders;                                   
+        6 +                                                              
+        7 +use App\Enums\DayPeriod;                                      
+        8 +use App\Enums\Role;                                           
+        9 +use App\Enums\WorkflowState;                                  
+       10 +use App\Models\Building;                                      
+       11 +use App\Models\Category;                                      
+       12 +use App\Models\Domain;                                        
+       13 +use App\Models\Employee;                                      
+       14 +use App\Models\Intervention;                                  
+       15 +use App\Models\Priority;                                      
+       16 +use App\Models\Status;                                        
+       17 +use App\Models\Street;                                        
+       18 +use App\Models\Task;                                          
+       19 +use App\Models\TaskCategory;                                  
+       20 +use App\Models\Team;                                          
+       21 +use App\Models\User;                                          
+       22 +use Carbon\CarbonImmutable;                                   
+       23 +use Illuminate\Database\Seeder;                               
+       24 +use Illuminate\Support\Collection;                            
+       25 +use RuntimeException;                                         
+       26 +                                                              
+       27 +/**                                                           
+       28 + * Fictitious data to film or show the application, planned ar
+          +ound the current day.                                         
+       29 + * Run it with `app:reset-demo`, on the separate demo database
+          +.                                                             
+       30 + */                                                           
+       31 +final class DemoSeeder extends Seeder                         
+       32 +{                                                             
+       33 +    public const string USERNAME = 'demo';                    
+       34 +                                                              
+       35 +    public const string PASSWORD = 'demo-travaux';            
+       36 +                                                              
+       37 +    /** Fixed public holidays (month-day): nothing is planned 
+          +on them. */                                                   
+       38 +    private const array HOLIDAYS = ['01-01', '05-01', '07-21',
+          + '08-15', '11-01', '11-11', '12-25'];                         
+       39 +                                                              
+       40 +    /**                                                       
+     … +310 lines (ctrl+o to expand)
+  ⎿  Created app/Console/Commands/ResetDemoCommand.php +52
+       1 +<?php                                                          
+       2 +                                                               
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5 +namespace App\Console\Commands;                                
+       6 +                                                               
+       7 +use Carbon\CarbonImmutable;                                    
+       8 +use Database\Seeders\DemoSeeder;                               
+       9 +use Illuminate\Console\Attributes\Description;                 
+      10 +use Illuminate\Console\Attributes\Signature;                   
+      11 +use Illuminate\Console\Command;                                
+      12 +use Illuminate\Support\Facades\DB;                             
+      13 +                                                               
+      14 +#[Signature('app:reset-demo')]                                 
+      15 +#[Description('Vide la base de démo et la remplit de données fi
+         +ctives (APP_ENV=demo)')]                                       
+      16 +final class ResetDemoCommand extends Command                   
+      17 +{                                                              
+      18 +    /**                                                        
+      19 +     * Without .env.demo, Laravel falls back on .env and its re
+         +al database: both the environment                              
+      20 +     * and the database are checked before anything is deleted.
+      21 +     */                                                        
+      22 +    public function handle(): int                              
+      23 +    {                                                          
+      24 +        $connection = DB::connection();                        
+      25 +        $database = $connection->getDatabaseName();            
+      26 +                                                               
+      27 +        if (! app()->environment('demo') || $connection->getDri
+         +verName() !== 'sqlite' || basename($database) !== 'demo.sqlite'
+         +) {                                                            
+      28 +            $this->components->error("Refusé : « {$database} » 
+         +n’est pas la base de démo. Lancez APP_ENV=demo php artisan app:
+         +reset-demo, avec un fichier .env.demo.");                      
+      29 +                                                               
+      30 +            return self::FAILURE;                              
+      31 +        }                                                      
+      32 +                                                               
+      33 +        if (! file_exists($database)) {                        
+      34 +            touch($database);                                  
+      35 +        }                                                      
+      36 +                                                               
+      37 +        $this->call('migrate:fresh', ['--force' => true]);     
+      38 +        $this->call('db:seed', ['--class' => DemoSeeder::class,
+         + '--force' => true]);                                          
+      39 +                                                               
+      40 +        $today = CarbonImmutable::today();                     
+     … +12 lines (ctrl+o to expand)
+  ⎿  Created tests/Feature/DemoSeederTest.php +79
+       1 +<?php                                                          
+       2 +                                                               
+       3 +declare(strict_types=1);                                       
+       4 +                                                               
+       5 +use App\Enums\DayPeriod;                                       
+       6 +use App\Models\Employee;                                       
+       7 +use App\Models\Task;                                           
+       8 +use App\Models\User;                                           
+       9 +use App\Services\Tasks\TaskConflictService;                    
+      10 +use App\Services\Tasks\TaskWorkloadService;                    
+      11 +use Carbon\CarbonImmutable;                                    
+      12 +use Database\Seeders\DemoSeeder;                               
+      13 +                                                               
+      14 +use function Pest\Laravel\artisan;                             
+      15 +use function Pest\Laravel\seed;                                
+      16 +use function Pest\Laravel\travelTo;                            
+      17 +                                                               
+      18 +function demoWorker(string $lastName): Employee                
+      19 +{                                                              
+      20 +    return Employee::query()->where('last_name', $lastName)->so
+         +le();                                                          
+      21 +}                                                              
+      22 +                                                               
+      23 +it('prepares every situation of the filmed scenario', function 
+         +(string $now) {                                                
+      24 +    travelTo(CarbonImmutable::parse($now));                    
+      25 +    seed(DemoSeeder::class);                                   
+      26 +                                                               
+      27 +    $today = CarbonImmutable::today();                         
+      28 +    $nextWorkday = DemoSeeder::workdayAfter($today);           
+      29 +    $conflicts = app(TaskConflictService::class);              
+      30 +                                                               
+      31 +    $awaiting = Task::query()->visibleTo(demoWorker('DELCOURT')
+         +)->awaitingFeedback()->sole();                                 
+      32 +    expect($awaiting->date->toDateString())->toBe($today->toDat
+         +eString())                                                     
+      33 +        ->and($awaiting->interventions)->toHaveCount(1);       
+      34 +                                                               
+      35 +    $huberty = demoWorker('HUBERTY');                          
+      36 +    expect($conflicts->find($nextWorkday, [$huberty->id], DayPe
+         +riod::Morning))->toHaveCount(1)                                
+      37 +        ->and($conflicts->find($nextWorkday, [$huberty->id], Da
+         +yPeriod::Afternoon))->toBeEmpty()                              
+      38 +        ->and(demoWorker('JADOT')->isAbsentOn($nextWorkday))->t
+         +oBeTrue();                                                     
+      39 +                                                               
+      40 +    $voirie = Employee::query()->whereRelation('teams', 'name',
+         + 'Voirie')->pluck('id')->all();                                
+     … +39 lines (ctrl+o to expand)
+  ⎿  Updated .gitignore +1
+      2  .DS_Store
+      3  .env
+      4  .env.backup
+      5 +.env.demo                                                       
+      6  .env.production
+      7  .phpactor.json
+      8  .phpunit.result.cache
+  ⎿  (timeout 3m)
+
+● Dans les tests, la base n'est pas vide juste après les migrations. Je cherche
+  d'où viennent ces données.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● La remise à zéro fonctionne sur la base séparée ; l'échec vient des tests, car
+  TestCase crée toujours un utilisateur. Je vais donc limiter la garde aux
+  ouvriers, tâches et interventions, puis tester le serveur de démo de bout en
+  bout. · summary
+
+● Bash(cd /var/www/apptravaux-laravel
+      sed -i 's/if (User::query()->exists() || Employee::query()->exists() ||
+      Task::query()->exists())/if (Employee::query()->exists()…)
+  ⎿  {"tool":"pint","result":"passed"}[1]   Done                    ( php a
+     rtisan test --compact tests/Feature/DemoSeederTest.php 2>&1 | tail -30
+      ) > /tmp/claude-1000/s/282381188814/scratchpad/t1
+     … +25 lines (ctrl+o to expand)
+  ⎿  Updated database/seeders/DemoSeeder.php +1 -1
+      129 
+      130      public function run(): void
+      131      {
+      132 -        if (User::query()->exists() || Employee::query()->exis
+          -ts() || Task::query()->exists()) {                            
+      132 +        if (Employee::query()->exists() || Task::query()->exis
+          +ts() || Intervention::query()->exists()) {                    
+      133              throw new RuntimeException('Les données de démo ne
+            s’installent que sur une base vide.');
+      134          }
+      135 
+  ⎿  Updated tests/Feature/DemoSeederTest.php +2 -2
+      63  });
+      64 
+      65  it('refuses a database that already holds data', function () {
+      66 -    User::factory()->create();                                 
+      66 +    Employee::factory()->create();                             
+      67 
+      68      expect(fn () => seed(DemoSeeder::class))->toThrow(RuntimeEx
+          ception::class)
+      69 -        ->and(Employee::query()->count())->toBe(0);            
+      69 +        ->and(Employee::query()->count())->toBe(1);            
+      70  });
+      71 
+      72  it('does not reset a database other than the demo one', functio
+          n (string $environment) {
+  ⎿  (timeout 3m)
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Tout passe sur le serveur de démo ; je vérifie maintenant API Android, pages
+  web et exports, puis je regroupe l'installation dans une transaction pour
+  accélérer la remise à zéro. · summary
+
+  Did not run 1 call (ctrl+o to expand)
+  ⎿  $ cd /var/www/apptravaux-laravel; S=/tmp/claude-1000/s/282381188814/scratchpad
+     python3 - <<'EOF'…
+  ⎿  Not run · permission denied
+     │ Reason: Permission for this command was denied by a built-in Claude Code safety check
+
+● Le contrôle a bloqué la commande de remise à zéro, donc je ne la relance pas,
+  la base étant déjà prête. J'abandonne la transaction et je m'en tiens à des
+  vérifications simples qui ne suppriment rien. · summary
+
+  Made 2 scratchpad edits +51, read 1 file, ran 4 shell commands · 3 failed (ctrl+o to expand)
+
+● Vérification utile : les chemins PDF que j'avais repris de .env.example
+  n'existent pas sur ce PC. Ton .env ne les définit pas, donc je les enlève
+  aussi de .env.demo.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Tout marche sauf le PDF, qui répond 500. J'en cherche la cause et je regarde
+  les captures.
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+● Le calendrier et la liste sont bien remplis. Pour le PDF, Puppeteer ne trouve
+  pas son propre Chrome ; je lui indique celui du PC.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● La démo est prête, dans une base séparée (database/demo.sqlite). Ta base
+  actuelle n'a pas été touchée. J'ai testé la connexion web, le calendrier, la
+  liste, les exports PDF et Excel, et la connexion ouvrier par l'API ; les 8
+  nouveaux tests passent. Je n'ai rien lancé sur le téléphone, ni testé l'envoi
+  d'un retour sur la base de démo.
+
+  Lancer la démo
+
+  Le serveur de démo tourne déjà sur http://127.0.0.1:8001/admin. Il utilise le
+  Vite de ton composer run dev, laisse-le donc ouvert.
+
+  # Avant chaque prise : tout remettre à zéro
+  APP_ENV=demo php artisan app:reset-demo
+
+  # Relancer le serveur si besoin
+  APP_ENV=demo php artisan serve --port=8001
+
+  # Brancher le téléphone sur la démo, sans recompiler l'app
+  adb reverse tcp:8000 tcp:8001
+
+  # Après le tournage : revenir à ta base normale
+  adb reverse tcp:8000 tcp:8000
+
+  La commande de remise à zéro refuse toute autre base que celle de démo.
+
+  ┌──────────────────────────────┬─────────────────────────────────┐
+  │       Pour le tournage       │             Valeur              │
+  ├──────────────────────────────┼─────────────────────────────────┤
+  │ Compte web                   │ demo / demo-travaux             │
+  ├──────────────────────────────┼─────────────────────────────────┤
+  │ Code de l'équipe (Android)   │ 2580                            │
+  ├──────────────────────────────┼─────────────────────────────────┤
+  │ Ouvrier sur Android          │ DELCOURT Marc                   │
+  ├──────────────────────────────┼─────────────────────────────────┤
+  │ Scène 3, équipe Voirie libre │ 28/12                           │
+  ├──────────────────────────────┼─────────────────────────────────┤
+  │ Scène 4, chevauchement       │ HUBERTY, le 24/12 au matin      │
+  ├──────────────────────────────┼─────────────────────────────────┤
+  │ Scène 4, absence             │ JADOT, le 24/12                 │
+  ├──────────────────────────────┼─────────────────────────────────┤
+  │ Scène 4, plus de 9 h         │ SERVAIS, aujourd'hui après-midi │
+  └──────────────────────────────┴─────────────────────────────────┘
+
+  Ces dates valent pour aujourd'hui. Si tu filmes un autre jour, relance la
+  remise à zéro : elle affiche les nouvelles.
+
+  Scène 7, adaptée à ta vraie app
+
+  1. Taper le Code de l'équipe, puis toucher « DELCOURT Marc » dans Qui 
+     êtes-vous ?
+  2. Montrer sa semaine dans l'onglet Tâches.
+  3. Ouvrir À compléter : il n'y a qu'une tâche, « Réparation des nids-de-poule
+     ».
+  4. Saisir 4 h 30, dicter le commentaire au micro (un bon moment à filmer),
+     puis Envoyer le retour.
+  5. Revenir sur À compléter, qui affiche « Tout est à jour ».
+  6. Passer en côte à côte et rafraîchir le navigateur.
+
+  À savoir
+
+  - scrcpy : je ne le trouve pas sur ce PC. Vérifie avec scrcpy --version ; le
+    téléphone, lui, est bien connecté.
+  - PDF : l'export plantait dans la démo, car le Chrome de Puppeteer manque.
+    J'ai mis LARAVEL_PDF_CHROME_PATH=/bin/google-chrome dans .env.demo. Ton .env
+    n'a pas ce réglage, donc le PDF y plante peut-être aussi.
+  - Git : rien n'est commité, et .env.demo est ignoré.
+
+✻ Brewed for 5m 13s · done 2:45 PM
+
+❯ j'ai fixer le problème pdf, et le partage mobile est ici                      
+  http://192.168.1.178:8080/                                                    
+
+● Je regarde ce que ce partage envoie, pour savoir comment l'ajouter dans OBS.
+
+  Ran 3 shell commands · 1 failed (ctrl+o to expand)
+
+● Le flux répond, mais aucune image n'est arrivée en 4 secondes. Je vérifie si
+  l'écran est simplement éteint.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Merci. Tout est prêt côté téléphone, sauf un point à vérifier : je n'ai encore
+  reçu aucune image du partage.
+
+  - Démo : le téléphone pointe déjà sur la base de démo (8000 → 8001) et le
+    serveur répond.
+  - Partage : la page s'ouvre et la capture est active sur le téléphone. Mais le
+    flux n'a rien envoyé pendant 10 secondes. L'app n'envoie peut-être une
+    image que lorsque l'écran bouge.
+
+  Pour vérifier : ouvre http://192.168.1.178:8080/ dans Chrome et fais défiler
+  l'app sur le téléphone. Si la page reste noire, arrête puis relance le partage
+  dans l'app Scrcpy.
+
+  Ajouter le téléphone dans OBS
+
+  Ton OBS (32.2.0) a la source Navigateur, donc pas besoin d'installer scrcpy
+  sur le PC.
+
+  1. Dans Sources, clique sur +, puis Navigateur. Nomme-la « Téléphone ».
+  2. URL : http://192.168.1.178:8080/
+  3. Largeur 486, hauteur 1080 : ce sont les proportions de ton écran
+     (1080×2400).
+  4. Dans CSS personnalisé, colle ceci pour cacher les boutons et le message de
+     la page :
+
+  #action-tray, #audio-hint { display: none !important; }
+  body { background: transparent !important; }
+
+  5. Décoche l'option qui désactive la source quand elle n'est pas visible, pour
+     que l'image ne se coupe pas entre deux scènes.
+
+  Scène côte à côte (1920×1080) : le téléphone à droite en 486×1080, et le
+  navigateur à gauche sur les 1434 px restants. Réduis la fenêtre de Chrome à
+  cette largeur au lieu de rétrécir l'image, pour que le texte reste lisible.
+
+  Avant de filmer
+
+  - Active Ne pas déranger : une notification privée apparaîtrait dans la vidéo.
+  - Garde l'écran du téléphone allumé.
+  - Coupe le partage après le tournage : la page s'est ouverte sans mot de
+    passe, donc toute personne sur ton réseau peut sans doute voir ton écran.
+  - Si l'image saccade en Wi-Fi, filme cette scène directement sur le téléphone
+    avec son enregistreur d'écran, puis assemble les deux au montage.
+
+  Commence par un essai de 20 secondes sur la scène 7, la plus délicate. Dis-moi
+  si l'image arrive bien dans OBS.
+✻ Worked for 39s · done 3:08 PM
+
+❯ l'image arrive bien dans OBS                                                  
+
+● Parfait, tu peux commencer à filmer.
+
+  Réglages OBS
+
+  - Paramètres → Vidéo : 1920×1080 pour les deux résolutions, 30 images/s.
+  - Paramètres → Sortie : format MKV, car le fichier reste lisible si OBS
+    plante. Ensuite, Fichier → Convertir les enregistrements donne un MP4 pour
+    le montage.
+  - Audio : coupe le micro et le son du bureau si tu enregistres la voix off
+    après.
+
+  Ordre de tournage
+
+  Remets d'abord la démo à zéro. Attention, cela déconnecte aussi le site et le
+  téléphone :
+
+  APP_ENV=demo php artisan app:reset-demo
+
+  Filme ensuite dans cet ordre, avec un fichier par scène :
+
+  1. Scène 7, le retour sur Android : elle ne peut être filmée qu'une fois par
+     remise à zéro. Connecte d'abord le navigateur (demo / demo-travaux) et
+     ouvre la tâche « Réparation des nids-de-poule » d'aujourd'hui.
+  2. Scènes 1 et 2 : connexion, puis calendrier. Déconnecte-toi avant.
+  3. Scène 3 : création de la tâche Voirie le jour libre.
+  4. Scène 4 : chevauchement, absence et plus de 9 h.
+  5. Scènes 5, 6, 8 et 9 : elles ne modifient rien, tu peux les refaire à
+     volonté.
+
+  Si tu rates la scène 3, 4 ou 7, relance la remise à zéro avant de recommencer.
+  Si tu filmes un autre jour, fais-la aussi, puis utilise les dates qu'elle
+  affiche.
+
+  Pour faciliter le montage
+
+  - Attends 2 secondes sans bouger au début et à la fin de chaque scène.
+  - Pour la scène 7, garde le téléphone et le navigateur côte à côte du début à
+    la fin : tu pourras zoomer sur l'un ou l'autre dans Kdenlive.
+  - Nomme les fichiers 01-intro, 02-calendrier, etc.
+
+  Après le tournage
+
+  Coupe le partage d'écran, puis rebranche le téléphone sur ta base normale :
+
+  adb reverse tcp:8000 tcp:8000
+
+  Le serveur de démo tourne toujours dans cette session. Dis-moi quand tu as
+  fini et je l'arrêterai. Je pourrai aussi t'écrire la voix off minutée ou un
+  fichier de sous-titres .srt, une fois que tu connais la durée de chaque scène.
+
+✻ Brewed for 8s · done 3:16 PM
+
+❯ /export                                                                       
+  ⎿  Conversation exported to /var/www/apptravaux-laravel/2026-12-23-151752-resu
+     me-2026-12-23-132400-je-voudrais-créer-une-vi.txt
+
+❯ j'ai claude desktop tu sais prendre la main sur obs ?                         
+
+● Oui, mais pas besoin de Claude Desktop : je peux piloter OBS directement
+  d'ici. Je n'ai pas d'outil pour cliquer dans ses fenêtres, mais OBS intègre un
+  serveur WebSocket fait pour ça. C'est aussi plus précis que des clics à la
+  souris.
+
+  Ce que je pourrais faire
+  - OBS : créer les scènes (navigateur, téléphone, côte à côte), placer les
+    sources, passer de l'une à l'autre, démarrer et arrêter l'enregistrement.
+  - App web : jouer les scènes dans Chrome, avec des gestes lents et réguliers.
+  - Téléphone : toucher et écrire dans l'app avec adb.
+
+  Je pourrais donc filmer presque toute la vidéo et refaire une prise ratée à
+  l'identique. Il te resterait la dictée au micro, la voix off et le montage. Je
+  n'ai pas encore testé ce pilotage : je commencerais par un essai de 10
+  secondes.
+
+  À faire de ton côté
+  1. Dans OBS, ouvre Outils → Paramètres du serveur WebSocket.
+  2. Coche Activer le serveur WebSocket, garde le port 4455 et
+     l'authentification, puis valide.
+  3. Laisse OBS ouvert. Ne colle pas le mot de passe ici : OBS le garde dans un
+     fichier de configuration sur ton PC, et je peux le lire là sans l'afficher.
+
+  Pendant le tournage, ne touche ni à la souris ni au téléphone. Je remettrais
+  aussi la base de démo à zéro avant les scènes 3, 4 et 7, ce qui efface
+  seulement les données fictives.
+
+  Une fois le serveur activé, es-tu d'accord pour que je lise le mot de passe
+  WebSocket dans la configuration d'OBS, que je crée les trois scènes dans une
+  nouvelle collection « Démo Travaux » (sans toucher à ta collection actuelle),
+  que je remette la base de démo à zéro quand il le faut, et que je lance
+  l'essai de 10 secondes ?
+
+✻ Baked for 10s · done 3:58 PM
+
+❯ oui, le serveur websocket est activé, lance l'essai                           
+
+  Made 2 scratchpad edits +62, ran 1 shell command (ctrl+o to expand)
+
+● OBS est prêt et la session est en X11, donc la capture de fenêtre fonctionne.
+  Je lance maintenant l'essai de capture ; merci de ne pas toucher à l'écran
+  pendant environ 30 secondes. · summary
+
+  Made 1 scratchpad edit +97, ran 1 shell command · 1 failed (ctrl+o to expand)
+
+● OBS n'a pas répondu quand j'ai demandé la liste des fenêtres. Je vérifie qu'il
+  n'est pas bloqué.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● OBS a planté à cause de cette requête précise. Je peux m'en passer : je
+  trouverai la fenêtre avec wmctrl. Je vérifie que ta collection est intacte,
+  puis je relance OBS.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● OBS est relancé et ta collection « Untitled » est intacte. La nouvelle n'avait
+  pas été enregistrée avant le plantage, donc le script la recrée, sans la
+  requête fautive.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● L'enregistrement est fait. Je contrôle les images avant de te dire que c'est
+  bon.
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+● L'essai marche : 10 secondes en 1920×1080 à 30 images/s, avec les trois scènes
+  qui s'enchaînent. L'image du téléphone est nette.
+
+  La vidéo : /home/jfsenechal/2026-12-23 16-01-44.mp4
+
+  OBS a planté une fois pendant l'essai, à cause d'une de mes requêtes (la liste
+  des fenêtres). Je l'ai relancé et je n'utilise plus cette requête. Ta
+  collection « Untitled » est intacte. OBS est maintenant sur « Démo Travaux »,
+  micro et son du bureau coupés ; pour revenir à la tienne, passe par le menu
+  Collection de scènes.
+
+  À corriger avant le vrai tournage
+  - Mot de passe : Chrome affiche « Save password? » en haut à droite. Je
+    désactiverai cette fenêtre.
+  - Téléphone : le partage ajoute des bandes noires autour de l'écran. Je les
+    couperai et j'agrandirai l'image à toute la hauteur.
+  - Souris : on ne la voit pas, car je pilote Chrome sans elle. J'ajouterai un
+    curseur visible, avec un effet à chaque clic.
+
+  Pas encore testé : la saisie dans les formulaires web et les touchers sur le
+  téléphone.
+
+  La suite
+  1. Je fais ces trois corrections.
+  2. Je remets la base de démo à zéro et je filme la scène 7, la plus délicate.
+     Tu la regardes et tu me dis si le rythme te convient.
+  3. Je filme les autres scènes, un fichier par scène.
+
+  Pour la scène 7, le commentaire serait tapé au clavier. Si tu préfères la
+  dictée au micro, il faudra que tu parles au bon moment.
+
+  Active Ne pas déranger sur le téléphone et laisse l'écran allumé. Pendant les
+  prises, le PC sera occupé en plein écran.
+
+  Est-ce que je fais les corrections, puis je remets la base de démo à zéro et
+  je filme la scène 7 avec le commentaire tapé au clavier ?
+
+✻ Sautéed for 2m 11s · done 4:02 PM
+
+❯ oui, fais les corrections et filme la scène 7                                 
+
+● Je commence par une répétition sans enregistrer, pour repérer la position des
+  boutons sur le téléphone. Je remettrai ensuite la base à zéro pour la vraie
+  prise.
+
+  Made 2 scratchpad edits +45, ran 2 shell commands (ctrl+o to expand)
+
+● La connexion fonctionne. « Ne pas déranger » n'est pas activé : je contrôlerai
+  donc qu'aucune notification n'apparaît dans la prise. Suite de la répétition
+  : le formulaire de retour.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Il n'y a pas de raccourci « 4 h 30 », je taperai donc 4 et 30. Je répète aussi
+  l'envoi, puisque je remets à zéro ensuite.
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+● La répétition est terminée ; je filme maintenant l'écran directement sur le
+  téléphone en pleine résolution, car le partage Wi-Fi ne transmet qu'une image
+  de 480×854. Je remets la base à zéro et je lance la prise, donc ne touche à
+  rien pendant environ une minute et demie. · summary
+
+  Made 1 scratchpad edit +198, ran 1 shell command (ctrl+o to expand)
+
+● La prise est faite, sans erreur. Je regarde les images et je vérifie que le
+  retour est bien arrivé en base.
+
+  Read 3 files, ran 1 shell command (ctrl+o to expand)
+
+● La reprise a fonctionné, le commentaire s'affiche sur le site, mais le
+  téléphone est noir dans OBS et le curseur n'apparaît pas. Je refais la prise
+  avec le curseur corrigé, puis j'incruste la piste téléphone enregistrée à la
+  place du partage Wi-Fi. · summary
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● La synchronisation est bonne à 0,3 s près. J'assemble les deux pistes.
+
+  Read 3 files, ran 1 shell command (ctrl+o to expand)
+
+● C'est très net, et le curseur est visible. Un seul détail : le téléphone saute
+  d'un coup au passage côte à côte. Je le fais glisser en douceur et je range
+  la prise ratée dans brut.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+● La scène 7 est prête : 46 secondes, en 1920×1080, sans son.
+
+  À regarder : /home/jfsenechal/Videos/demo-travaux/07-retour-android.mp4
+
+  ┌───────┬──────────────────────────────────────────────────────────────────┐
+  │ Temps │                            À l'écran                             │
+  ├───────┼──────────────────────────────────────────────────────────────────┤
+  │ 0:00  │ Code de l'équipe, puis choix de « DELCOURT Marc »                │
+  ├───────┼──────────────────────────────────────────────────────────────────┤
+  │ 0:08  │ Sa semaine de tâches                                             │
+  ├───────┼──────────────────────────────────────────────────────────────────┤
+  │ 0:12  │ « À compléter » : une tâche attend un retour                     │
+  ├───────┼──────────────────────────────────────────────────────────────────┤
+  │ 0:14  │ Le téléphone glisse à droite, le site apparaît avec « En attente │
+  │       │  »                                                               │
+  ├───────┼──────────────────────────────────────────────────────────────────┤
+  │ 0:20  │ Saisie de 4 h 30, puis du commentaire                            │
+  ├───────┼──────────────────────────────────────────────────────────────────┤
+  │ 0:34  │ Envoi : « Tout est à jour »                                      │
+  ├───────┼──────────────────────────────────────────────────────────────────┤
+  │ 0:37  │ Le site se recharge et affiche 4h30, l'ouvrier et le commentaire │
+  └───────┴──────────────────────────────────────────────────────────────────┘
+
+  Tes trois corrections
+  - Mot de passe : la fenêtre de Chrome n'apparaît plus.
+  - Bandes noires : elles ont disparu, le téléphone prend toute la hauteur.
+  - Souris : le curseur est visible. L'effet de clic est prêt, mais cette scène
+    ne contient aucun clic sur le site.
+
+  Ce qui a changé en route
+  - Partage Wi-Fi : il est resté noir dans OBS à la première prise. J'ai donc
+    enregistré l'écran directement sur le téléphone, puis incrusté cette piste,
+    qui est bien plus nette. Tu peux arrêter le partage.
+  - Prises d'origine : elles sont dans le sous-dossier brut, y compris la prise
+    ratée.
+  - Téléphone : il y reste un petit fichier temporaire,
+    /data/local/tmp/demo-travaux-scene7.mp4. Je le supprimerai à la fin.
+
+  Je n'ai vu aucune notification sur les images contrôlées, mais « Ne pas
+  déranger » n'est pas activé. Regarde la vidéo en entier avant de la diffuser.
+
+  Dis-moi surtout :
+  - si le rythme te convient ou s'il faut ralentir, par exemple sur la semaine
+    de tâches ;
+  - si tu veux voir un point à l'endroit où le doigt touche l'écran. C'est un
+    réglage Android que j'activerais pendant le tournage, puis que je remettrais
+    comme avant.
+
+  Si le rythme te va, est-ce que je remets la base de démo à zéro et je filme
+  les autres scènes (1 à 6, 8 et 9), un fichier par scène ?
+
+✻ Crunched for 6m 34s · done 4:11 PM
+
+❯ oui, le rythme me va, filme les autres scènes                                 
+
+● Je prépare les scènes web de la même façon : une répétition sans enregistrer,
+  puis le tournage. Je lis d'abord les pages concernées.
+
+  Read 1 file, ran 3 shell commands (ctrl+o to expand)
+
+● La structure est claire. J'écris les scènes et je les répète en mode
+  invisible, avec une capture à chaque étape.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Toutes les scènes vont au bout. Je regarde les captures avant de filmer.
+
+  Read 4 files, ran 1 shell command (ctrl+o to expand)
+
+● La répétition a révélé quelques défauts : la scène 3 retirait un lieu au lieu
+  d'un ouvrier, le curseur cachait un message en scène 4, et le correcteur et
+  certains formats de date posent problème partout. Je corrige tout cela, puis
+  je répète les scènes 3 et 4. · summary
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● Le tournage complet va maintenant se lancer ; OBS enregistre une scène à la
+  fois, soit environ 6 minutes. Ne touchez ni à la souris ni au clavier pendant
+  ce temps. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Le tournage est en cours : huit scènes à la suite, environ 6 minutes. Chrome
+  va s'ouvrir et se fermer en plein écran à chaque scène, c'est normal.
+
+  Laisse la souris et le clavier tranquilles jusqu'à la fin. Je contrôlerai
+  ensuite les images de chaque scène avant de te donner les fichiers.
+
+✻ Sautéed for 6m 13s · done 4:20 PM
+
+● Background command "Reset the demo and film the eight web scenes one after the
+  other" completed (exit code 0)
+
+  Read 5 files, ran 1 shell command (ctrl+o to expand)
+
+● Les neuf scènes sont filmées, en 1920×1080 et sans son. J'ai contrôlé des
+  images tirées de chacune à intervalles réguliers, sans voir de défaut ni de
+  notification. Regarde-les quand même en entier avant de les diffuser.
+
+  Dossier : /home/jfsenechal/Videos/demo-travaux/
+
+  ┌─────────────────────────┬───────┐
+  │         Fichier         │ Durée │
+  ├─────────────────────────┼───────┤
+  │ 01-introduction.mp4     │ 15 s  │
+  ├─────────────────────────┼───────┤
+  │ 02-calendrier.mp4       │ 25 s  │
+  ├─────────────────────────┼───────┤
+  │ 03-creer-une-tache.mp4  │ 48 s  │
+  ├─────────────────────────┼───────┤
+  │ 04-garde-fous.mp4       │ 75 s  │
+  ├─────────────────────────┼───────┤
+  │ 05-eligibilite.mp4      │ 17 s  │
+  ├─────────────────────────┼───────┤
+  │ 06-liste-et-filtres.mp4 │ 47 s  │
+  ├─────────────────────────┼───────┤
+  │ 07-retour-android.mp4   │ 46 s  │
+  ├─────────────────────────┼───────┤
+  │ 08-exports.mp4          │ 30 s  │
+  ├─────────────────────────┼───────┤
+  │ 09-conclusion.mp4       │ 12 s  │
+  └─────────────────────────┴───────┘
+
+  Le total est de 5 min 15, au lieu des 4 minutes visées. Le plus simple à
+  raccourcir est la scène 4 : coupe ou accélère la saisie de la deuxième tâche.
+
+  Différences avec le scénario
+  - Scène 3 : la tâche est créée l'après-midi et non le matin, car l'ouvrier
+    ajouté à la main était déjà pris le matin.
+  - Scène 4 : on voit le chevauchement et l'absence, mais pas l'alerte des 9
+    heures. Enlève-la de la voix off, ou je la filme à part.
+  - Listes déroulantes : le choix de l'équipe et les suggestions de lieux ne
+    s'ouvrent pas à l'image, car OBS ne capture pas ces petites fenêtres. On
+    voit seulement la valeur choisie.
+  - Scène 8 : le PDF s'affiche, mais pas le fichier Excel.
+
+  Un défaut repéré dans l'app : l'heure affichée a une heure de retard. Une
+  tâche créée vers 16 h 24 indique 15:24, et le PDF aussi. C'est sans doute le
+  fuseau horaire, réglé sur UTC. Vérifie si ta version en ligne a le même
+  problème ; je peux le corriger.
+
+  Pour finir, je peux :
+  1. assembler les neuf scènes en une seule vidéo, avec des fondus et un titre
+     par scène ;
+  2. écrire la voix off calée sur ces durées, avec les sous-titres .srt ;
+  3. tout ranger : arrêter le serveur de démo, supprimer le fichier temporaire
+     du téléphone et le rebrancher sur ta base normale.
+
+  Est-ce que je fais ces trois étapes, en gardant les fichiers d'origine ?
+
+✻ Cogitated for 34s · done 4:26 PM
+
+❯ assemble toutes les scènes en une seule vidéo                                 
+
+● J'assemble les neuf scènes dans l'ordre, avec un court fondu entre chacune et
+  un titre en bas à gauche au début des scènes 2 à 8. Les fichiers d'origine ne
+  changent pas.
+
+  Read 2 files, ran 1 shell command (ctrl+o to expand)
+
+● La vidéo complète est prête : 5 min 15, en 1920×1080, 13 Mo, sans son. Le
+  fichier se lit sans erreur du début à la fin, et les images que j'ai
+  contrôlées sont bonnes.
+
+  À regarder : /home/jfsenechal/Videos/demo-travaux/presentation-app-travaux.mp4
+
+  ┌───────┬─────────────────────────────┬──────────────────────────┐
+  │ Début │            Scène            │      Titre affiché       │
+  ├───────┼─────────────────────────────┼──────────────────────────┤
+  │ 0:00  │ Introduction                │ aucun                    │
+  ├───────┼─────────────────────────────┼──────────────────────────┤
+  │ 0:15  │ Calendrier                  │ Le calendrier            │
+  ├───────┼─────────────────────────────┼──────────────────────────┤
+  │ 0:41  │ Création d'une tâche        │ Créer une tâche          │
+  ├───────┼─────────────────────────────┼──────────────────────────┤
+  │ 1:29  │ Chevauchement et absence    │ Les garde-fous           │
+  ├───────┼─────────────────────────────┼──────────────────────────┤
+  │ 2:44  │ Règles d'éligibilité        │ L'éligibilité            │
+  ├───────┼─────────────────────────────┼──────────────────────────┤
+  │ 3:00  │ Liste et filtres            │ Retrouver une tâche      │
+  ├───────┼─────────────────────────────┼──────────────────────────┤
+  │ 3:48  │ Android et site côte à côte │ Le retour du terrain     │
+  ├───────┼─────────────────────────────┼──────────────────────────┤
+  │ 4:34  │ PDF et Excel                │ Les exports PDF et Excel │
+  ├───────┼─────────────────────────────┼──────────────────────────┤
+  │ 5:04  │ Conclusion et logo          │ aucun                    │
+  └───────┴─────────────────────────────┴──────────────────────────┘
+
+  Chaque titre reste environ 3 secondes en bas à gauche, et un court fondu blanc
+  sépare les scènes. Les neuf fichiers d'origine sont toujours là si tu veux
+  refaire le montage dans Kdenlive.
+
+  À vérifier en regardant : vers 3:09, pendant le chargement de la liste, un
+  petit texte ressemble à une traduction manquante. S'il te gêne, je peux le
+  corriger dans l'app et refilmer cette scène.
+
+  Encore en place : le serveur de démo tourne toujours et le téléphone pointe
+  toujours sur la base de démo. Je ne range rien tant que tu n'as pas validé la
+  vidéo, au cas où il faudrait refaire une scène.
+
+  Il reste la voix off : veux-tu que je l'écrive, calée sur ces temps, avec un
+  fichier de sous-titres .srt ?
+
+✻ Crunched for 2m 22s · done 4:30 PM
+
+❯ oui ecrit la voix off                                                         
+
+● J'écris le texte à partir de ce qu'on voit vraiment à l'écran, et je contrôle
+  que chaque phrase tient dans son temps.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● Les phrases tombent au bon moment. Je raccourcis les trois qui sont trop
+  rapides et je corrige une coupure de mot et une formulation inexacte.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● La voix off est écrite : 45 phrases calées sur la vidéo, à un rythme de
+  lecture tranquille. J'ai contrôlé les sous-titres sur 26 images de la vidéo,
+  puis retouché quelques phrases.
+
+  Dans /home/jfsenechal/Videos/demo-travaux/ :
+  - voix-off.txt : le texte à lire, avec le moment où commencer chaque phrase et
+    la durée disponible.
+  - presentation-app-travaux.srt : les sous-titres. Il porte le même nom que la
+    vidéo, donc VLC les affiche tout seul.
+
+  Pour enregistrer ta voix
+  1. Ouvre la vidéo dans Kdenlive et ajoute une piste audio.
+  2. Enregistre une scène à la fois : si tu te trompes, tu ne refais que
+     celle-là.
+  3. Commence chaque phrase au temps indiqué. Les silences sont voulus, surtout
+     dans la scène 4 pendant la saisie.
+  4. Si tu ajoutes une musique, garde-la très basse sous la voix.
+
+  À relire avant d'enregistrer
+  - Éligibilité (2:44) : la phrase sur la dispense de précompte résume la page
+    de l'app. Fais-la valider si la vidéo est diffusée officiellement.
+  - « Service travaux » (0:01) : remplace par le nom exact de ton service si
+    besoin.
+  - Alerte des 9 heures : je n'en parle pas, puisqu'on ne la voit pas dans la
+    vidéo.
+
+  Sous-titres et titres : au début de quelques scènes, le sous-titre passe sur
+  le titre rose. Si tu veux diffuser la vidéo avec les sous-titres, je peux
+  déplacer les titres en haut.
+
+  Relis le texte et dis-moi ce que tu veux changer. Une fois la vidéo validée,
+  je pourrai arrêter le serveur de démo et rebrancher le téléphone sur ta base
+  normale.
+
+✻ Baked for 56s · done 4:32 PM
+
+❯ comment installer Kdenlive                                                    
+
+● Le plus simple, sur ton PC (Ubuntu ou proche), c'est apt :
+
+  sudo apt update
+  sudo apt install kdenlive
+
+  Lance-le ensuite depuis le menu des applications, ou avec la commande
+  kdenlive. Tu peux aussi taper ! sudo apt install kdenlive ici, mais si le mot
+  de passe pose problème, utilise un terminal normal.
+
+  Cette version suffit pour ajouter une voix off et des sous-titres. Si tu veux
+  la plus récente, passe par Flatpak :
+
+  sudo apt install flatpak
+  flatpak remote-add --if-not-exists flathub
+  https://dl.flathub.org/repo/flathub.flatpakrepo
+  flatpak install flathub org.kde.kdenlive
+  flatpak run org.kde.kdenlive
+
+  N'installe que l'une des deux, pour ne pas les confondre.
+
+  Premiers pas pour ta vidéo
+
+  Les noms des menus peuvent varier un peu selon la version.
+
+  1. Profil du projet : choisis 1920×1080 à 30 images/s. Kdenlive propose
+     souvent de s'adapter à la vidéo quand tu l'ajoutes : accepte.
+  2. Vidéo : glisse presentation-app-travaux.mp4 dans le chutier, puis sur une
+     piste vidéo.
+  3. Micro : vérifie qu'il est bien choisi dans Configuration → Configurer 
+     Kdenlive → Capture, onglet audio.
+  4. Voix : clique sur l'icône de micro dans l'en-tête d'une piste audio pour
+     enregistrer pendant que la vidéo défile. Mets un casque, sinon le micro
+     reprend le son du PC.
+  5. Sous-titres (facultatif) : importe presentation-app-travaux.srt depuis le
+     menu Projet → Sous-titres.
+  6. Export : Projet → Rendu, format MP4 (H.264/AAC).
+
+  Fais d'abord un essai de 10 secondes pour vérifier le niveau du micro. Donne
+  un autre nom au fichier exporté, par exemple presentation-finale.mp4, pour ne
+  pas écraser l'original.
+
+✻ Baked for 7s · done 4:36 PM
+
+❯ je ne sais pas ou mettre les sous titres, je ne trouve pas le bouton voix     
+  voir capture logiciel : /home/jfsenechal/Pictures/Screenshot from 2026-12-23  
+  16-43-52.png                                                                  
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+∷ Auto mode allowed a read outside the working directories · set 
+  permissions.blockReadsOutsideWorkingDirectories to true in settings to
+  block such reads
+
+● Merci pour la capture, tout est là. Il manque d'abord une étape : ta vidéo 
+  n'est pas encore sur la timeline.
+
+  1. Poser la vidéo
+
+  Dans Project Bin (en haut à gauche), fais glisser presentation-app-travaux.mp4
+  sur la piste V1, tout au début (00:00). Enregistre ensuite le projet avec
+  Save.
+
+  2. Le bouton pour la voix
+
+  Il est à droite, dans Audio Mixer. Sous A1, il y a quatre petites icônes :
+  haut-parleur, casque, micro et baguette.
+
+  1. Clique sur le micro de A1. Des commandes d'enregistrement apparaissent
+     alors à gauche, dans l'en-tête de la piste A1.
+  2. Place le curseur de lecture au début de la scène.
+  3. Clique sur le bouton d'enregistrement de la piste A1 et lis ton texte.
+  4. Clique de nouveau dessus pour arrêter : ta voix se pose sur A1.
+
+  Si rien ne s'enregistre, choisis ton micro dans Settings → Configure Kdenlive 
+  → Capture → Audio. Kdenlive est installé avec Flatpak : s'il ne voit aucun
+  micro, dis-le-moi.
+
+  3. Les sous-titres
+
+  1. Dans la barre au-dessus de la timeline, clique sur la dernière icône à 
+     droite : un rectangle avec des petits traits en bas. Elle affiche la piste
+     des sous-titres, au-dessus de V2.
+  2. Cherche Subtitles → Import Subtitle File dans le menu Sequence. Je ne suis
+     pas certain de son emplacement dans ta version (26.12). S'il n'y est pas,
+     appuie sur Ctrl+Alt+I, tape subtitle et choisis l'import.
+  3. Sélectionne
+     /home/jfsenechal/Videos/demo-travaux/presentation-app-travaux.srt, avec un
+     décalage de 0.
+
+  Fais la voix d'abord, les sous-titres après. Si tu parles un peu plus tôt ou
+  plus tard que prévu, tu pourras les ajuster en les faisant glisser.
+
+  Tu peux aussi laisser les sous-titres hors de Kdenlive : si le .srt porte le
+  même nom que la vidéo finale, dans le même dossier, VLC l'affiche tout seul.
+  On peut alors les activer ou les couper.
+
+  Envoie-moi une autre capture si tu bloques à une étape.
+
+✻ Crunched for 14s · done 4:45 PM
+
+❯ c'est trop complique                                                          
+● Tu as raison, laisse tomber Kdenlive : je m'occupe du montage. Je te fais tout
+  de suite une version avec les sous-titres directement dans l'image, qui se
+  suffit à elle-même, même sans voix.
+
+  Read 1 file, ran 1 shell command (ctrl+o to expand)
+
+● La vidéo sous-titrée est prête, tu n'as plus rien à monter :
+
+  /home/jfsenechal/Videos/demo-travaux/presentation-sous-titree.mp4
+
+  Les sous-titres sont dans l'image, donc ils s'affichent partout, sans réglage.
+  J'ai remonté les titres roses pour qu'ils ne se chevauchent plus. La vidéo
+  n'a pas de son, mais elle se comprend sans : tu peux la diffuser telle quelle.
+
+  Si tu veux quand même ta voix, voici le plus simple :
+  1. Ouvre voix-off.txt.
+  2. Lis le texte dans le dictaphone de ton téléphone, en faisant un 
+     enregistrement par scène, donc neuf en tout. Ne t'occupe pas des temps :
+     marque juste une petite pause entre les phrases.
+  3. Copie les fichiers sur ton PC, dans
+     /home/jfsenechal/Videos/demo-travaux/voix/, nommés 1, 2, 3, etc.
+  4. Dis-moi quand c'est fait : je cale ta voix sur les images et je te donne la
+     vidéo finale.
+
+  Tu peux fermer Kdenlive sans enregistrer.
+
+  Regarde la vidéo et dis-moi si elle te convient sans voix, ou si tu préfères y
+  ajouter la tienne.
+
+✻ Worked for 2m 14s · done 4:50 PM

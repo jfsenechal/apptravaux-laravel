@@ -17,7 +17,6 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
@@ -72,17 +71,29 @@ final class TaskForm
                 Section::make('Lieux')
                     ->description('Le lieux doit être renseigné précisément pour les tâches éligibles.')
                     ->schema([
-                        TagsInput::make('location')
+                        Select::make('location')
                             ->label('Lieux')
                             ->hiddenLabel()
+                            ->multiple()
+                            ->searchable()
                             ->placeholder('Village, bâtiment, rue ou autre lieu')
+                            ->searchPrompt('Tapez une partie du nom du lieu')
                             ->helperText(
-                                'Un ou plusieurs lieux. Si un lieu n’est pas proposé, tapez-le puis Entrée : il sera ajouté à la liste des lieux.'
+                                'Un ou plusieurs lieux. Si un lieu n’est pas proposé, tapez-le puis choisissez-le en bas de la liste : il sera ajouté à la liste des lieux.'
                             )
-                            ->suggestions(fn (): array => app(TaskLocationService::class)->suggestions())
-                            ->splitKeys([';'])
+                            ->getSearchResultsUsing(
+                                fn (string $search): array => self::locationOptions(
+                                    app(TaskLocationService::class)->search($search)
+                                )
+                            )
+                            ->getOptionLabelsUsing(fn (array $values): array => self::locationOptions($values))
                             ->nestedRecursiveRule('max:255')
-                            ->separator(Task::LOCATION_SEPARATOR)
+                            ->formatStateUsing(
+                                // The multiple select empties the stored text before it gets here.
+                                fn (?Task $record): array => app(TaskLocationService::class)
+                                    ->split($record?->location)
+                                    ->all()
+                            )
                             ->dehydrateStateUsing(
                                 fn (?array $state): ?string => app(TaskLocationService::class)->canonicalize(
                                     $state ?? []
@@ -162,6 +173,17 @@ final class TaskForm
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * A location is its own value and label.
+     *
+     * @param  array<array-key, string>  $locations
+     * @return array<string, string>
+     */
+    private static function locationOptions(array $locations): array
+    {
+        return array_combine($locations, $locations);
     }
 
     /**

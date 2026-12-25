@@ -34,6 +34,35 @@ final readonly class TaskLocationService
     }
 
     /**
+     * Finds the locations containing every typed word, whatever the case and accents. The typed
+     * text comes last, so a new location or a house number can be chosen too.
+     *
+     * @return list<string>
+     */
+    public function search(string $search, int $limit = 50): array
+    {
+        $search = Str::squish($search);
+
+        if ($search === '') {
+            return [];
+        }
+
+        $key = $this->key($search);
+        $matches = collect($this->suggestions())
+            ->filter(fn (string $name): bool => Str::containsAll($this->key($name), explode(' ', $key)))
+            ->sortByDesc(fn (string $name): bool => $this->key($name) === $key)
+            ->take($limit);
+
+        return $matches
+            ->when(
+                ! $matches->contains(fn (string $name): bool => $this->key($name) === $key),
+                fn (Collection $matches): Collection => $matches->push($search),
+            )
+            ->values()
+            ->all();
+    }
+
+    /**
      * Joins the typed locations, with their known spelling whatever the case, accents and spaces.
      *
      * @param  array<array-key, string|null>  $locations

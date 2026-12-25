@@ -22,6 +22,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Models\Village;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 
 use function Pest\Laravel\actingAs;
@@ -274,18 +275,26 @@ describe('location', function () {
         assertDatabaseCount('places', 0);
     });
 
-    it('suggests villages, buildings, places and streets', function () {
+    it('finds villages, buildings, places and streets', function (string $search, array $results) {
         Village::factory()->create(['name' => 'Marloie']);
         Building::factory()->create(['name' => 'Ecole de On']);
         Place::factory()->create(['name' => 'Dépôt']);
+        Street::factory()->create(['name' => "Rue de l'Église", 'village' => 'Waha']);
 
-        livewire(CreateTask::class)->assertSeeHtml([
-            '<option value="Marloie" />',
-            '<option value="Ecole de On" />',
-            '<option value="Dépôt" />',
-            '<option value="Rue du Parc (Aye)" />',
-        ]);
-    });
+        livewire(CreateTask::class)->assertFormFieldExists(
+            'location',
+            fn (Select $field): bool => $field->getSearchResults($search) === array_combine($results, $results),
+        );
+    })->with([
+        'village' => ['Marloie', ['Marloie']],
+        'building' => ['ecole', ['Ecole de On', 'ecole']],
+        'place without accents' => ['depot', ['Dépôt']],
+        'street' => ['parc', ['Rue du Parc (Aye)', 'parc']],
+        'street without accents' => ['eglise', ["Rue de l'Église (Waha)", 'eglise']],
+        'street by separate words' => ['aye parc', ['Rue du Parc (Aye)', 'aye parc']],
+        'house number' => ['Rue du Parc 12', ['Rue du Parc 12']],
+        'blank' => [' ', []],
+    ]);
 
     it('adds only the new locations to the places on edit', function () {
         $entry = existingEntry('2026-04-15', [$this->e1], DayPeriod::Morning, ['location' => 'Marloie ( dépôt)', 'is_eligible' => false]);

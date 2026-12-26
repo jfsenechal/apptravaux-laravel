@@ -31,6 +31,14 @@
                 </p>
             </div>
 
+            <a
+                href="{{ $apkUrl }}"
+                download
+                class="self-start rounded-lg bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-600"
+            >
+                Télécharger l'application Android (APK)
+            </a>
+
             <video
                 class="aspect-video w-full rounded-xl bg-black"
                 src="{{ $videoUrl }}"
@@ -41,15 +49,6 @@
             >
                 <a href="{{ $videoUrl }}">Télécharger la vidéo</a>
             </video>
-
-
-                <a
-                    href="{{ $apkUrl }}"
-                    download
-                    class="self-start rounded-lg bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-600"
-                >
-                    Télécharger l'application Android (APK)
-                </a>
 
         </main>
     </div>

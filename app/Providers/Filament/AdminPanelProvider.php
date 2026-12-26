@@ -11,11 +11,13 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Platform;
 use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Contracts\View\View;
@@ -60,6 +62,12 @@ final class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Tâches'),
                 NavigationGroup::make('Paramètres')->collapsed(),
                 NavigationGroup::make('Administration')->collapsed(),
+            ])
+            ->navigationItems([
+                NavigationItem::make('Démonstration en vidéo')
+                    ->url(fn (): string => route('demo-video'), shouldOpenInNewTab: true)
+                    ->icon(Heroicon::OutlinedPlayCircle)
+                    ->sort(99),
             ])
 //            ->topNavigation()
             ->colors([

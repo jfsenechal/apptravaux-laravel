@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
+use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 
 it('shows the demonstration video to visitors who are not logged in', function () {
@@ -38,4 +40,12 @@ it('returns 404 when the video file is missing', function () {
     Storage::fake('public');
 
     get('/demonstration')->assertNotFound();
+});
+
+it('is linked from the admin panel navigation', function () {
+    actingAs(User::factory()->taskManager()->create());
+
+    get(route('filament.admin.resources.tasks.index'))
+        ->assertOk()
+        ->assertSee(route('demo-video'), escape: false);
 });

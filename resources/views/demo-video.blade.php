@@ -42,7 +42,7 @@
                 <a href="{{ $videoUrl }}">Télécharger la vidéo</a>
             </video>
 
-            @if ($apkUrl)
+
                 <a
                     href="{{ $apkUrl }}"
                     download
@@ -50,7 +50,7 @@
                 >
                     Télécharger l'application Android (APK)
                 </a>
-            @endif
+
         </main>
     </div>
 </body>

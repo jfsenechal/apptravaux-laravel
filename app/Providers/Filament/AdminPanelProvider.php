@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\Login;
+use Filament\Actions\Action;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
-use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -63,11 +63,11 @@ final class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Paramètres')->collapsed(),
                 NavigationGroup::make('Administration')->collapsed(),
             ])
-            ->navigationItems([
-                NavigationItem::make('Démonstration en vidéo')
+            ->userMenuItems([
+                Action::make('demoVideo')
+                    ->label('Démonstration en vidéo')
                     ->url(fn (): string => route('demo-video'), shouldOpenInNewTab: true)
-                    ->icon(Heroicon::OutlinedPlayCircle)
-                    ->sort(99),
+                    ->icon(Heroicon::OutlinedPlayCircle),
             ])
 //            ->topNavigation()
             ->colors([

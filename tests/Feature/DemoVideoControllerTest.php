@@ -25,7 +25,8 @@ it('links to the Android app when the APK is available', function () {
 
     get('/demonstration')
         ->assertOk()
-        ->assertSee('/storage/video/apptravaux-release.apk', escape: false);
+        ->assertSee('/storage/video/apptravaux-release.apk', escape: false)
+        ->assertSee('Télécharger l\'application Android', escape: false);
 });
 
 it('hides the Android app link when the APK is missing', function () {
@@ -33,7 +34,8 @@ it('hides the Android app link when the APK is missing', function () {
 
     get('/demonstration')
         ->assertOk()
-        ->assertDontSee('apptravaux-release.apk');
+        ->assertDontSee('apptravaux-release.apk')
+        ->assertDontSee('Télécharger l\'application Android', escape: false);
 });
 
 it('returns 404 when the video file is missing', function () {
@@ -42,10 +44,16 @@ it('returns 404 when the video file is missing', function () {
     get('/demonstration')->assertNotFound();
 });
 
-it('is linked from the admin panel navigation', function () {
+it('is linked from the admin panel', function () {
     actingAs(User::factory()->taskManager()->create());
 
     get(route('filament.admin.resources.tasks.index'))
         ->assertOk()
         ->assertSee(route('demo-video'), escape: false);
+});
+
+it('does not become the landing page of the admin panel', function () {
+    actingAs(User::factory()->taskManager()->create());
+
+    get('/admin')->assertRedirectToRoute('filament.admin.pages.calendrier-taches');
 });

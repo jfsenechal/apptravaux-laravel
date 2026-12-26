@@ -16,6 +16,24 @@ it('shows the demonstration video to visitors who are not logged in', function (
         ->assertSee('/storage/video/2026-12-25%2014-40-37.mp4', escape: false);
 });
 
+it('links to the Android app when the APK is available', function () {
+    $disk = Storage::fake('public');
+    $disk->put('video/2026-12-25 14-40-37.mp4', 'video');
+    $disk->put('video/apptravaux-release.apk', 'apk');
+
+    get('/demonstration')
+        ->assertOk()
+        ->assertSee('/storage/video/apptravaux-release.apk', escape: false);
+});
+
+it('hides the Android app link when the APK is missing', function () {
+    Storage::fake('public')->put('video/2026-12-25 14-40-37.mp4', 'video');
+
+    get('/demonstration')
+        ->assertOk()
+        ->assertDontSee('apptravaux-release.apk');
+});
+
 it('returns 404 when the video file is missing', function () {
     Storage::fake('public');
 
